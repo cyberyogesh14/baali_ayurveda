@@ -90,7 +90,7 @@ export default function CategoriesTab({ token, categories, onRefreshCategories, 
           </label>
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
             onChange={(e) => setImageFile(e.target.files?.[0] || null)}
             className="w-full text-xs text-gray-600"
           />

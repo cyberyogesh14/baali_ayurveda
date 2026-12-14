@@ -258,7 +258,7 @@ export default function ProductFormModal({
                   Product Pictures ({totalImages}/5)
                 </p>
                 <p className="text-xs text-gray-500">
-                  JPG, PNG, WEBP, GIF supported · Stored on Cloudinary
+                  JPG, PNG, WEBP, AVIF, GIF supported · Stored on Cloudinary
                 </p>
               </div>
               <label className="inline-flex items-center gap-2 bg-[#1f4e3b] hover:bg-[#153629] text-white text-xs font-medium px-4 py-2 rounded-full cursor-pointer transition-colors w-max">
@@ -266,7 +266,7 @@ export default function ProductFormModal({
                 Upload Pictures
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
                   multiple
                   onChange={handleFilePick}
                   className="hidden"

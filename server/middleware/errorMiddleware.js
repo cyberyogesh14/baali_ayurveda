@@ -2,7 +2,7 @@ const errorHandler = (err, req, res, _next) => {
   let error = { ...err };
   error.message = err.message;
 
-  console.error(err.message);
+  console.error(err.message || err.error?.message || err);
 
   if (err.name === 'CastError') {
     return res.status(400).json({
@@ -66,11 +66,11 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
-  const statusCode = err.statusCode || 500;
+  const statusCode = err.statusCode || err.http_code || 500;
   const message =
-    process.env.NODE_ENV === 'production'
+    statusCode >= 500 && process.env.NODE_ENV === 'production'
       ? 'Internal server error'
-      : err.message;
+      : err.message || 'Request failed';
 
   return res.status(statusCode).json({
     success: false,

@@ -1,36 +1,26 @@
 const multer = require('multer');
 const path = require('path');
+const ApiError = require('../services/ApiError');
 
 /**
  * Uploads are held in memory, not written to disk.
  *
- * Every uploaded file is immediately streamed to Cloudinary and then deleted
- * again (`fs.unlink` in the product and category controllers), so the disk write
- * served no purpose: it was one full write plus one unlink syscall per image on
- * a single filesystem, which on a container with a small writable layer or a
- * networked volume is both slow and a capacity risk under concurrent uploads.
- *
- * `memoryStorage()` skips that round trip entirely. The file size limit below is
- * what makes this safe - it is unchanged at 5 MB per file, so peak memory for an
- * upload is bounded by (limit x concurrent uploads), never by the request size.
- *
- * The temp-file cleanup the controllers still perform is a no-op for files that
- * never reached disk: `fs.unlink` on a path that does not exist calls back with
- * an `ENOENT` error that every call site already discards.
+ * Every uploaded file is immediately streamed to Cloudinary, avoiding extra
+ * temp-file disk I/O and cleanup overhead under concurrent uploads.
  */
 const storage = multer.memoryStorage();
 
+const ALLOWED_EXT_RE = /\.(jpe?g|jfif|png|gif|webp|avif)$/i;
+const ALLOWED_MIME_RE = /^image\/(jpe?g|pjpeg|png|gif|webp|avif)$/i;
+
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|gif|webp/;
-  const extname = allowedTypes.test(
-    path.extname(file.originalname).toLowerCase()
-  );
-  const mimetype = allowedTypes.test(file.mimetype);
+  const extname = ALLOWED_EXT_RE.test(path.extname(file.originalname || '').toLowerCase());
+  const mimetype = ALLOWED_MIME_RE.test(String(file.mimetype || ''));
 
   if (extname && mimetype) {
     cb(null, true);
   } else {
-    cb(new Error('Only image files (jpg, png, gif, webp) are allowed'));
+    cb(new ApiError(400, 'Only image files (jpg, png, gif, webp, avif) are allowed'));
   }
 };
 

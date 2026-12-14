@@ -4,6 +4,49 @@ const { sanitizeSeoFields } = require('../utils/seoText');
 const cache = require('../utils/simpleCache');
 const { CATEGORIES_KEY } = require('../utils/catalogueCache');
 
+const { cloudinary, configureCloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
+const ApiError = require('../services/ApiError');
+
+const uploadCategoryImage = async (fileBuffer) => {
+  if (!isCloudinaryConfigured()) {
+    throw new ApiError(503, 'Cloudinary is not configured on the server.');
+  }
+  if (!cloudinary.config().cloud_name) {
+    configureCloudinary();
+  }
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'baali/categories',
+          transformation: [{ width: 400, height: 400, crop: 'limit' }],
+        },
+        (error, res) => {
+          if (error) return reject(error);
+          if (!res || !res.secure_url) {
+            return reject(new Error('Cloudinary returned an empty upload response'));
+          }
+          resolve(res);
+        }
+      );
+      stream.on('error', reject);
+      stream.end(fileBuffer);
+    });
+    return { url: result.secure_url, publicId: result.public_id };
+  } catch (error) {
+    const httpCode = Number(error?.http_code || error?.statusCode || 0);
+    const reason = error?.message || error?.error?.message || 'Cloudinary upload failed';
+    console.error(`[cloudinary] category upload failed (http=${httpCode || 'n/a'}): ${reason}`);
+    if (httpCode === 401 || httpCode === 403) {
+      throw new ApiError(503, 'Image upload service credentials are invalid on the server.');
+    }
+    if (httpCode === 400) {
+      throw new ApiError(400, `Invalid image upload: ${reason}`);
+    }
+    throw new ApiError(502, 'Category image upload failed. Please try again.');
+  }
+};
+
 exports.getCategories = async (req, res, next) => {
   try {
     const cached = await cache.get(CATEGORIES_KEY);
@@ -75,28 +118,7 @@ const existing = await Category.findOne({
 
     let image = { url: '', publicId: '' };
     if (req.file) {
-      const { cloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
-      if (!isCloudinaryConfigured()) {
-        return res.status(503).json({
-          success: false,
-          message: 'Cloudinary is not configured on the server.',
-        });
-      }
-      // `file.buffer`, not `file.path`: uploads use memory storage.
-      const result = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-          {
-            folder: 'baali/categories',
-            transformation: [{ width: 400, height: 400, crop: 'limit' }],
-          },
-          (error, result) => {
-            if (error) return reject(error);
-            resolve(result);
-          }
-        );
-        stream.end(req.file.buffer);
-      });
-      image = { url: result.secure_url, publicId: result.public_id };
+      image = await uploadCategoryImage(req.file.buffer);
     }
 
     const category = await Category.create({
@@ -153,30 +175,7 @@ exports.updateCategory = async (req, res, next) => {
     }
 
     if (req.file) {
-      const { cloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
-      if (!isCloudinaryConfigured()) {
-        return res.status(503).json({
-          success: false,
-          message: 'Cloudinary is not configured on the server.',
-        });
-      }
-      // `file.buffer`, not `file.path`: uploads use memory storage. This also
-      // closes a leak - with the previous disk storage these category uploads
-      // were never unlinked, so every category image left a temp file behind.
-      const result = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-          {
-            folder: 'baali/categories',
-            transformation: [{ width: 400, height: 400, crop: 'limit' }],
-          },
-          (error, result) => {
-            if (error) return reject(error);
-            resolve(result);
-          }
-        );
-        stream.end(req.file.buffer);
-      });
-      updateData.image = { url: result.secure_url, publicId: result.public_id };
+      updateData.image = await uploadCategoryImage(req.file.buffer);
     }
 
     const category = await Category.findByIdAndUpdate(req.params.id, updateData, {

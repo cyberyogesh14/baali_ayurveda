@@ -224,34 +224,59 @@ const parseStringArray = (value) => {
 
 const uploadFilesToCloudinary = async (files) => {
   if (!files || files.length === 0) return [];
+  const { configureCloudinary } = require('../config/cloudinary');
   if (!isCloudinaryConfigured()) {
     throw new ApiError(
       503,
       'Cloudinary is not configured on the server. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.'
     );
   }
-  const uploaded = await Promise.all(
-    files.map(
-      (file) =>
-        new Promise((resolve, reject) => {
-          const stream = cloudinary.uploader.upload_stream(
-            {
-              folder: 'baali/products',
-              transformation: [{ width: 800, height: 800, crop: 'limit' }],
-            },
-            (error, result) => {
-              if (error) return reject(error);
-              resolve(result);
-            }
-          );
-          stream.end(file.buffer);
-        })
-    )
-  );
-  return uploaded.map((result) => ({
-    url: result.secure_url,
-    publicId: result.public_id,
-  }));
+  if (!cloudinary.config().cloud_name) {
+    configureCloudinary();
+  }
+
+  try {
+    const uploaded = await Promise.all(
+      files.map(
+        (file) =>
+          new Promise((resolve, reject) => {
+            const stream = cloudinary.uploader.upload_stream(
+              {
+                folder: 'baali/products',
+                transformation: [{ width: 800, height: 800, crop: 'limit' }],
+              },
+              (error, result) => {
+                if (error) return reject(error);
+                if (!result || !result.secure_url) {
+                  return reject(new Error('Cloudinary returned an empty upload response'));
+                }
+                resolve(result);
+              }
+            );
+            stream.on('error', reject);
+            stream.end(file.buffer);
+          })
+      )
+    );
+    return uploaded.map((result) => ({
+      url: result.secure_url,
+      publicId: result.public_id,
+    }));
+  } catch (error) {
+    const httpCode = Number(error?.http_code || error?.statusCode || 0);
+    const reason = error?.message || error?.error?.message || 'Cloudinary upload failed';
+    console.error(`[cloudinary] product upload failed (http=${httpCode || 'n/a'}): ${reason}`);
+    if (httpCode === 401 || httpCode === 403) {
+      throw new ApiError(
+        503,
+        'Image upload service credentials are invalid on the server. Please verify Cloudinary settings.'
+      );
+    }
+    if (httpCode === 400) {
+      throw new ApiError(400, `Invalid image upload: ${reason}`);
+    }
+    throw new ApiError(502, 'Image upload failed. Please try again or paste an image URL.');
+  }
 };
 
 const destroyCloudinaryIds = async (publicIds) => {

@@ -1,0 +1,330 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Check,
+  ChevronRight,
+  Heart,
+  Leaf,
+  Minus,
+  PackageCheck,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  ShoppingCart,
+  Star,
+  Truck,
+} from 'lucide-react';
+import ProductCard from '../components/ProductCard';
+import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useProducts } from '../context/ProductsContext';
+import { formatPrice } from '../data/products';
+import { apiFetch } from '../lib/api';
+
+const tabs = ['Description', 'Ingredients', 'How to Use'];
+
+const deliveryItems = [
+  { icon: <Truck size={18} />, title: 'Free delivery', desc: 'On orders above ₹499' },
+  { icon: <RotateCcw size={18} />, title: 'Easy returns', desc: '7-day return policy' },
+  { icon: <ShieldCheck size={18} />, title: 'Secure payment', desc: '100% protected checkout' },
+];
+
+export default function ProductDetails() {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const { addItem, showToast } = useCart();
+  const { isAuthenticated, token } = useAuth();
+  const { getProductBySlug, getRelatedProducts } = useProducts();
+  const product = getProductBySlug(slug);
+  const [qty, setQty] = useState(1);
+  const [activeImage, setActiveImage] = useState(0);
+  const [activeTab, setActiveTab] = useState('Description');
+  const [wishlisted, setWishlisted] = useState(false);
+
+  useEffect(() => {
+    setQty(1);
+    setActiveImage(0);
+    setActiveTab('Description');
+  }, [slug]);
+
+  const handleToggleWishlist = async () => {
+    if (!isAuthenticated || !token) {
+      showToast('Please sign in to save items to your wishlist', 'error');
+      return;
+    }
+    if (!product?.productId) return;
+    try {
+      if (wishlisted) {
+        await apiFetch(`/api/wishlist/${product.productId}`, { method: 'DELETE', token });
+        setWishlisted(false);
+        showToast('Removed from wishlist');
+      } else {
+        await apiFetch(`/api/wishlist/${product.productId}`, { method: 'POST', token });
+        setWishlisted(true);
+        showToast('Added to wishlist');
+      }
+    } catch (error) {
+      showToast(error.message, 'error');
+    }
+  };
+
+  if (!product) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <Leaf size={40} className="text-[#a7c957]" />
+        <h1 className="text-2xl font-bold text-gray-800">Product not found</h1>
+        <p className="text-gray-500">This product may have been moved or is no longer available.</p>
+        <Link
+          to="/shop"
+          className="bg-[#1f4e3b] text-white px-6 py-3 rounded-full text-sm hover:bg-[#153629] transition-colors"
+        >
+          Back to Shop
+        </Link>
+      </div>
+    );
+  }
+
+  const related = getRelatedProducts(product);
+  const discount =
+    product.mrp > product.price ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : 0;
+  const gallery = product.gallery?.length ? product.gallery : [product.image];
+  const inStock = (product.stock ?? 0) > 0;
+
+  const handleBuyNow = () => {
+    addItem(product, qty);
+    navigate('/checkout');
+  };
+
+  return (
+    <div className="bg-[#fcfaf8] font-sans">
+      <div className="max-w-7xl mx-auto px-4 md:px-12 py-4">
+        <nav className="flex items-center gap-1 text-xs text-gray-500" aria-label="Breadcrumb">
+          <Link to="/" className="hover:text-[#1f4e3b]">
+            Home
+          </Link>
+          <ChevronRight size={12} />
+          <Link to="/shop" className="hover:text-[#1f4e3b]">
+            Shop
+          </Link>
+          <ChevronRight size={12} />
+          <span className="text-gray-800 font-medium truncate">{product.name}</span>
+        </nav>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 md:px-12 pb-14">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+          <div>
+            <div className="relative bg-white rounded-3xl border border-gray-100 overflow-hidden h-[360px] md:h-[460px] flex items-center justify-center">
+              <img
+                src={gallery[activeImage]}
+                alt={product.name}
+                className="w-full h-full object-contain p-8 mix-blend-multiply"
+              />
+              {discount > 0 && (
+                <span className="absolute top-4 left-4 bg-[#d4a373] text-white text-xs font-bold px-3 py-1.5 rounded-full">
+                  Save {discount}%
+                </span>
+              )}
+              {product.badge && (
+                <span className="absolute top-4 right-4 bg-[#1f4e3b] text-white text-xs font-semibold px-3 py-1.5 rounded-full">
+                  {product.badge}
+                </span>
+              )}
+            </div>
+            {gallery.length > 1 && (
+              <div className="flex gap-3 mt-4">
+                {gallery.map((image, index) => (
+                  <button
+                    key={image}
+                    type="button"
+                    onClick={() => setActiveImage(index)}
+                    className={`w-20 h-20 rounded-xl border-2 bg-white overflow-hidden ${
+                      activeImage === index ? 'border-[#a7c957]' : 'border-gray-100'
+                    }`}
+                  >
+                    <img
+                      src={image}
+                      alt={`${product.name} ${index + 1}`}
+                      className="w-full h-full object-contain p-2 mix-blend-multiply"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className="text-xs uppercase tracking-wider text-[#a7c957] font-semibold">
+              {product.nameHi}
+            </p>
+            <h1 className="text-3xl md:text-4xl font-bold text-[#3a5a40] mt-1">{product.name}</h1>
+
+            <div className="flex items-center gap-2 mt-3">
+              <div className="flex items-center gap-0.5">
+                {[...Array(5)].map((_, index) => (
+                  <Star
+                    key={index}
+                    size={16}
+                    className={
+                      index < Math.floor(product.rating)
+                        ? 'fill-[#d4a373] text-[#d4a373]'
+                        : 'fill-gray-200 text-gray-200'
+                    }
+                  />
+                ))}
+              </div>
+              <span className="text-sm font-semibold text-gray-700">{product.rating}</span>
+              <span className="text-sm text-gray-400">({product.reviews} reviews)</span>
+            </div>
+
+            <div className="flex items-end gap-3 mt-5">
+              <span className="text-3xl font-bold text-[#1f4e3b]">{formatPrice(product.price)}</span>
+              {product.mrp > product.price && (
+                <span className="text-lg text-gray-400 line-through">{formatPrice(product.mrp)}</span>
+              )}
+              {discount > 0 && (
+                <span className="text-sm font-semibold text-[#a7c957] mb-1">{discount}% off</span>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-1">Inclusive of all taxes</p>
+
+            <p className="text-gray-600 leading-relaxed mt-5">{product.description}</p>
+
+            <ul className="mt-5 space-y-2">
+              {(product.benefits ?? []).map((benefit) => (
+                <li key={benefit} className="flex items-start gap-2 text-sm text-gray-600">
+                  <Check size={16} className="text-[#a7c957] mt-0.5 shrink-0" />
+                  {benefit}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-6 flex items-center gap-3">
+              <div className="flex items-center border border-gray-200 rounded-full bg-white">
+                <button
+                  type="button"
+                  onClick={() => setQty((prev) => Math.max(1, prev - 1))}
+                  className="p-3 text-gray-500 hover:text-[#1f4e3b]"
+                  aria-label="Decrease quantity"
+                >
+                  <Minus size={16} />
+                </button>
+                <span className="w-10 text-center font-semibold">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => setQty((prev) => Math.min(product.stock ?? 99, prev + 1))}
+                  className="p-3 text-gray-500 hover:text-[#1f4e3b]"
+                  aria-label="Increase quantity"
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+              <span className="text-xs text-gray-500">
+                {inStock ? `${product.stock} in stock` : 'Out of stock'}
+              </span>
+            </div>
+
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={() => addItem(product, qty)}
+                disabled={!inStock}
+                className="flex-1 bg-[#1f4e3b] hover:bg-[#153629] disabled:opacity-50 disabled:cursor-not-allowed text-white py-3.5 rounded-full font-medium flex items-center justify-center gap-2 transition-colors"
+              >
+                <ShoppingCart size={18} /> Add to Cart
+              </button>
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                disabled={!inStock}
+                className="flex-1 bg-[#a7c957] hover:bg-[#8dae45] disabled:opacity-50 disabled:cursor-not-allowed text-white py-3.5 rounded-full font-medium transition-colors"
+              >
+                Buy Now
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleWishlist}
+                className={`w-12 h-12 self-center rounded-full border flex items-center justify-center transition-colors ${
+                  wishlisted
+                    ? 'border-[#d4a373] text-[#d4a373] bg-[#fdf8f3]'
+                    : 'border-gray-200 text-gray-500 hover:text-[#d4a373] hover:border-[#d4a373]'
+                }`}
+                aria-label="Add to wishlist"
+              >
+                <Heart size={18} className={wishlisted ? 'fill-[#d4a373]' : ''} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8">
+              {deliveryItems.map((item) => (
+                <div key={item.title} className="bg-white rounded-xl border border-gray-100 p-4">
+                  <div className="text-[#1f4e3b] mb-2">{item.icon}</div>
+                  <p className="text-xs font-semibold text-gray-800">{item.title}</p>
+                  <p className="text-[11px] text-gray-500">{item.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-14 bg-white rounded-3xl border border-gray-100 overflow-hidden">
+          <div className="flex border-b border-gray-100">
+            {tabs.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`flex-1 px-4 py-4 text-sm font-semibold transition-colors ${
+                  activeTab === tab
+                    ? 'text-[#1f4e3b] border-b-2 border-[#a7c957] bg-[#f9f8f4]'
+                    : 'text-gray-500 hover:text-[#1f4e3b]'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          <div className="p-6 md:p-8 text-sm text-gray-600 leading-relaxed">
+            {activeTab === 'Description' && <p>{product.description}</p>}
+            {activeTab === 'Ingredients' && (
+              <div className="flex flex-wrap gap-2">
+                {(product.ingredients ?? []).map((ingredient) => (
+                  <span
+                    key={ingredient}
+                    className="inline-flex items-center gap-1 bg-[#e9f0d3] text-[#1f4e3b] px-3 py-1.5 rounded-full text-xs font-medium"
+                  >
+                    <Leaf size={12} /> {ingredient}
+                  </span>
+                ))}
+              </div>
+            )}
+            {activeTab === 'How to Use' && <p>{product.usage}</p>}
+          </div>
+        </div>
+
+        <div className="mt-8 flex items-start gap-3 bg-[#e9f0d3] rounded-2xl p-5 text-sm text-[#1f4e3b]">
+          <PackageCheck size={20} className="shrink-0 mt-0.5" />
+          <p>
+            Packed with care in recyclable packaging. Store in a cool, dry place away from direct sunlight.
+          </p>
+        </div>
+
+        {related.length > 0 && (
+          <div className="mt-14">
+            <div className="flex items-end justify-between mb-6">
+              <h2 className="text-2xl font-bold text-[#1f4e3b]">You may also like</h2>
+              <Link to="/shop" className="text-sm font-semibold text-[#1f4e3b] hover:underline">
+                View all
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {related.map((item) => (
+                <ProductCard key={item.id} product={item} />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

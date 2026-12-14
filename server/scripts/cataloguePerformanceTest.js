@@ -178,14 +178,6 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}${JSON.
   const dealsB = await j('/products/best-deals');
   eq(dealsB.body, dealsA.body, 'best-deals identical while cached');
 
-  const tataA = await j('/products/tata-bs6');
-  const tataB = await j('/products/tata-bs6');
-  eq(tataB.body, tataA.body, 'tata-bs6 identical while cached');
-
-  const condA = await j('/products/condition/new');
-  const condB = await j('/products/condition/new');
-  eq(condB.body, condA.body, 'condition/new identical while cached');
-
   // invalidation: create a category
   const newCat = await j('/categories', {
     method: 'POST', headers: { Authorization: `Bearer ${adminTok}` },
@@ -342,8 +334,6 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}${JSON.
   ok(brace2.status === 200, `malformed ?q=[ is a clean 200, not a 500 (got ${brace2.status})`);
   const badYear = await j('/products?year=%5B');
   eq(badYear.status, 400, 'malformed ?year= is a clean 400');
-  const badCond = await j('/products/condition/nonsense');
-  eq(badCond.status, 400, 'invalid :condition is a clean 400');
   const noAuth = await j('/admin/dashboard');
   eq(noAuth.status, 401, 'admin dashboard requires auth');
   const staffAsUser = await j('/admin/dashboard', { headers: { Authorization: `Bearer ${custTok}` } });

@@ -22,8 +22,6 @@ const CATALOGUE_TOTAL_KEY = 'catalogue:total:active';
 const RAIL_PREFIXES = {
   featured: 'featured:',
   bestDeals: 'bestdeals:',
-  tataBs6: 'tata_bs6:',
-  condition: 'condition:',
 };
 
 /** Cache key for a filtered product rail, e.g. `featured:8`. */

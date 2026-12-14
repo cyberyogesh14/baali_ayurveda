@@ -1016,34 +1016,6 @@ const MALFORMED = ['[', '(', '[a-', '(unclosed', '\\', 'a{2,', '((', '[]', '*', 
     );
   });
 
-  await check('an invalid :condition path is a clean 400, not a 500', async () => {
-    for (const condition of ['[', 'used(', '$ne', 'new|used']) {
-      const res = await api('GET', `/api/products/condition/${encodeURIComponent(condition)}`);
-      assert(res.status < 500, `CONFIRMED: /condition/${condition} returned ${res.status}`);
-      assertEqual(res.status, 400, `/condition/${condition} should be refused with 400`);
-    }
-  });
-
-  await check('the storefront condition routes still work', async () => {
-    const fresh = await mkProduct({ condition: 'new', stock: 1 });
-    const used = await mkProduct({ condition: 'used_good', stock: 1 });
-
-    const newRes = await api('GET', '/api/products/condition/new');
-    assertEqual(newRes.status, 200, '/condition/new should work');
-    assert(
-      (newRes.body.data || []).some((p) => p._id === fresh._id.toString()),
-      'CONFIRMED: /condition/new stopped matching new products'
-    );
-
-    // 'used' is the storefront alias for the whole used_* family.
-    const usedRes = await api('GET', '/api/products/condition/used');
-    assertEqual(usedRes.status, 200, '/condition/used should work');
-    assert(
-      (usedRes.body.data || []).some((p) => p._id === used._id.toString()),
-      'CONFIRMED: /condition/used stopped matching used_* products'
-    );
-  });
-
   await check('a pattern-shaped category name is a clean 4xx, never a 500', async () => {
     // The duplicate-name lookup used to be `new RegExp(`^${name}$`)`, so each of
     // these threw a SyntaxError and surfaced as a 500. Escaped, they are ordinary

@@ -2,10 +2,13 @@ const express = require('express');
 const {
   createRazorpayOrder,
   verifyRazorpayPayment,
+  createGuestRazorpayOrder,
+  verifyGuestRazorpayPayment,
   handleRazorpayWebhook,
   getRazorpayStatus,
 } = require('../controllers/paymentController');
 const protect = require('../middleware/authMiddleware');
+const { optionalAuth } = require('../middleware/authMiddleware');
 const { paymentLimiter } = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
@@ -27,6 +30,8 @@ webhookRouter.post(
 router.get('/razorpay/status', paymentLimiter, getRazorpayStatus);
 router.post('/razorpay/create-order', protect, paymentLimiter, createRazorpayOrder);
 router.post('/razorpay/verify', protect, paymentLimiter, verifyRazorpayPayment);
+router.post('/razorpay/guest/create-order', optionalAuth, paymentLimiter, createGuestRazorpayOrder);
+router.post('/razorpay/guest/verify', optionalAuth, paymentLimiter, verifyGuestRazorpayPayment);
 
 module.exports = router;
 module.exports.webhookRouter = webhookRouter;

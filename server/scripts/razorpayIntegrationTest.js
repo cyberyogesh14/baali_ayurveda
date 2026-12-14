@@ -1187,6 +1187,161 @@ const main = async () => {
   });
 
   // =======================================================================
+  suite('12. Storefront guest & authenticated Razorpay checkout');
+
+  const guestCustomer = {
+    firstName: 'Kavya',
+    lastName: 'Nair',
+    email: 'kavya@baali.test',
+    phone: '9876543210',
+  };
+  const guestAddress = {
+    firstName: 'Kavya',
+    lastName: 'Nair',
+    phone: '9876543210',
+    address: '45 Herbal Lane',
+    city: 'Jind',
+    state: 'Haryana',
+    pincode: '126102',
+  };
+
+  let guestCreateData;
+  const [singleStockItem, extraItem] = await makeProducts([
+    { name: 'Single Stock Oil', price: 300, mrp: 350, stock: 1 },
+    { name: 'Extra Cream', price: 200, mrp: 250, stock: 5 },
+  ]);
+
+  await check('guest create-order computes backend total and reserves stock', async () => {
+    const res = await api('POST', '/api/payments/razorpay/guest/create-order', {
+      body: {
+        customer: guestCustomer,
+        shippingAddress: guestAddress,
+        items: [{ productId: String(singleStockItem._id), qty: 1, price: 1 }],
+        totalAmount: 1,
+      },
+    });
+    assertEqual(res.status, 201, `expected 201, got ${res.status}: ${res.text}`);
+    assert(res.body.order_id, 'order_id returned');
+    assertEqual(res.body.order_id, res.body.data.razorpayOrderId, 'order_id matches razorpayOrderId');
+    assertEqual(res.body.currency, 'INR', 'currency');
+    assert(res.body.amount >= 100, 'paise >= 100');
+    assertEqual((await Product.findById(singleStockItem._id)).stock, 0, 'stock reserved');
+    guestCreateData = res.body.data;
+  });
+
+  await check('retrying guest create-order reuses pending order even when stock is 0', async () => {
+    const res = await api('POST', '/api/payments/razorpay/guest/create-order', {
+      body: {
+        customer: guestCustomer,
+        shippingAddress: guestAddress,
+        items: [{ productId: String(singleStockItem._id), qty: 1 }],
+        pendingOrderId: guestCreateData.internalOrderId,
+        pendingRazorpayOrderId: guestCreateData.razorpayOrderId,
+      },
+    });
+    assertEqual(res.status, 201, `retry expected 201, got ${res.status}: ${res.text}`);
+    assertEqual(res.body.data.internalOrderId, guestCreateData.internalOrderId, 'reused same order');
+    assertEqual(res.body.data.razorpayOrderId, guestCreateData.razorpayOrderId, 'reused same razorpayOrderId');
+  });
+
+  await check('changing cart releases old pending order stock and creates fresh order', async () => {
+    const res = await api('POST', '/api/payments/razorpay/guest/create-order', {
+      body: {
+        customer: guestCustomer,
+        shippingAddress: guestAddress,
+        items: [{ productId: String(extraItem._id), qty: 2 }],
+        pendingOrderId: guestCreateData.internalOrderId,
+        pendingRazorpayOrderId: guestCreateData.razorpayOrderId,
+      },
+    });
+    assertEqual(res.status, 201, `expected 201, got ${res.status}: ${res.text}`);
+    assert(res.body.data.internalOrderId !== guestCreateData.internalOrderId, 'new order created');
+    assertEqual((await Product.findById(singleStockItem._id)).stock, 1, 'old single-stock item released');
+    assertEqual((await Product.findById(extraItem._id)).stock, 3, 'new item stock reserved');
+    guestCreateData = res.body.data;
+  });
+
+  await check('guest verify rejects missing fields and bad signature without marking paid', async () => {
+    const missing = await api('POST', '/api/payments/razorpay/guest/verify', {
+      body: { internalOrderId: guestCreateData.internalOrderId },
+    });
+    assertEqual(missing.status, 400, 'missing fields rejected');
+
+    const badSig = await api('POST', '/api/payments/razorpay/guest/verify', {
+      body: {
+        internalOrderId: guestCreateData.internalOrderId,
+        razorpay_order_id: guestCreateData.razorpayOrderId,
+        razorpay_payment_id: 'pay_guest_bad_1',
+        razorpay_signature: 'invalid_sig',
+      },
+    });
+    assertEqual(badSig.status, 400, 'bad signature rejected');
+    const order = await Order.findById(guestCreateData.internalOrderId);
+    assertEqual(order.paymentStatus, 'pending', 'order stays pending');
+  });
+
+  await check('guest verify accepts valid HMAC signature, confirms order, and emails guestEmail', async () => {
+    const paymentId = `pay_guest_${++rzPaymentSeq}`;
+    const sig = validSignature(guestCreateData.razorpayOrderId, paymentId);
+    const emailsBefore = sentEmails.length;
+
+    const res = await api('POST', '/api/payments/razorpay/guest/verify', {
+      body: {
+        internalOrderId: guestCreateData.internalOrderId,
+        razorpay_order_id: guestCreateData.razorpayOrderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: sig,
+        customer: guestCustomer,
+      },
+    });
+    assertEqual(res.status, 200, `verify expected 200, got ${res.status}: ${res.text}`);
+    assert(res.body.success, 'verify success');
+    assertEqual(res.body.data.paymentStatus, 'paid', 'paymentStatus paid');
+    assertEqual(res.body.data.orderStatus, 'confirmed', 'orderStatus confirmed');
+    assertEqual(res.body.order.razorpayPaymentId, paymentId, 'summary includes razorpayPaymentId');
+    assertEqual(sentEmails.length, emailsBefore + 1, 'confirmation email sent to guest');
+    assertEqual(sentEmails[sentEmails.length - 1].to, guestCustomer.email, 'guest email recipient');
+  });
+
+  await check('authenticated storefront create-order associates user and enforces owner on verify', async () => {
+    const createRes = await api('POST', '/api/payments/razorpay/guest/create-order', {
+      token,
+      body: {
+        customer: guestCustomer,
+        shippingAddress: guestAddress,
+        items: [{ productId: String(extraItem._id), qty: 1 }],
+      },
+    });
+    assertEqual(createRes.status, 201, `expected 201, got ${createRes.status}: ${createRes.text}`);
+    const orderData = createRes.body.data;
+    const paymentId = `pay_auth_${++rzPaymentSeq}`;
+    const sig = validSignature(orderData.razorpayOrderId, paymentId);
+
+    const otherVerify = await api('POST', '/api/payments/razorpay/guest/verify', {
+      token: otherToken,
+      body: {
+        internalOrderId: orderData.internalOrderId,
+        razorpay_order_id: orderData.razorpayOrderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: sig,
+      },
+    });
+    assertEqual(otherVerify.status, 403, 'another user cannot verify');
+
+    const okVerify = await api('POST', '/api/payments/razorpay/guest/verify', {
+      token,
+      body: {
+        internalOrderId: orderData.internalOrderId,
+        razorpay_order_id: orderData.razorpayOrderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: sig,
+      },
+    });
+    assertEqual(okVerify.status, 200, 'owner verify succeeds');
+    assertEqual(String(okVerify.body.data.user), String(user._id), 'order linked to user');
+  });
+
+  // =======================================================================
   console.log('\n' + '='.repeat(70));
   const passed = results.filter((r) => r.ok).length;
   const failed = results.filter((r) => !r.ok);

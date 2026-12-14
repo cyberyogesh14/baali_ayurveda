@@ -195,10 +195,8 @@ module.exports = function buildScenarios(tokens) {
         { weight: 8, build: (r) => ({ ...r, method: 'GET', path: `/api/products/search?q=${SEARCH_TERMS[0]}` }) },
         { weight: 6, build: (r) => ({ ...r, method: 'GET', path: `/api/products/search?q=${SEARCH_TERMS[3]}` }) },
         { weight: 5, build: (r) => ({ ...r, method: 'GET', path: `/api/products/search?q=${SEARCH_TERMS[13]}` }) },
-        { weight: 6, build: (r) => ({ ...r, method: 'GET', path: '/api/products/featured' }) },
-        { weight: 5, build: (r) => ({ ...r, method: 'GET', path: '/api/products/best-deals' }) },
-        { weight: 4, build: (r) => ({ ...r, method: 'GET', path: '/api/products/tata-bs6' }) },
-        { weight: 4, build: (r) => ({ ...r, method: 'GET', path: '/api/products/condition/used' }) },
+        { weight: 10, build: (r) => ({ ...r, method: 'GET', path: '/api/products/featured' }) },
+        { weight: 9, build: (r) => ({ ...r, method: 'GET', path: '/api/products/best-deals' }) },
       ]),
     },
 

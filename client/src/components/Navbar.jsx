@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import BrandLogo from './BrandLogo';
 
 const links = [
   { to: '/', label: 'Home' },
@@ -71,14 +72,8 @@ export default function Navbar() {
       </div>
 
       <div className="bg-white py-4 px-4 md:px-12 flex justify-between items-center shadow-sm">
-        <Link to="/" className="flex items-center">
-          <div className="text-3xl font-bold text-[#3a5a40] flex items-center">
-            <span className="text-[#a7c957] italic text-4xl mr-1"></span>Baali
-          </div>
-          <div className="flex flex-col ml-1">
-            <span className="text-[#d4a373] text-sm font-semibold -mt-1 tracking-wider">Ayurveda</span>
-            <span className="text-[9px] text-gray-500 tracking-widest">शुद्ध आयुर्वेद | स्वस्थ जीवन</span>
-          </div>
+        <Link to="/" className="flex items-center" aria-label="Baali Ayurveda Home">
+          <BrandLogo />
         </Link>
 
         <nav className="hidden lg:flex space-x-8 text-sm font-medium text-gray-700">

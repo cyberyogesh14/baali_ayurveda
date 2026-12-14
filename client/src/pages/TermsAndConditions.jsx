@@ -73,8 +73,7 @@ export default function TermsAndConditions() {
         <h2 className="text-lg font-bold text-[#1f4e3b]">5. Payments &amp; Razorpay Payment Gateway</h2>
         <p>
           We accept online payments via UPI, Credit Cards, Debit Cards, NetBanking, and supported digital wallets
-          processed securely through <strong>Razorpay</strong> (a PCI-DSS compliant payment gateway), as well as Cash
-          on Delivery (COD) where eligible.
+          processed securely through <strong>Razorpay</strong> (a PCI-DSS compliant payment gateway).
         </p>
         <ul className="list-disc pl-5 space-y-1">
           <li>

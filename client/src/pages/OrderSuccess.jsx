@@ -4,10 +4,10 @@ import { CheckCircle2, MapPin, PackageCheck, Truck } from 'lucide-react';
 import { formatPrice } from '../data/products';
 
 const paymentLabels = {
-  cod: 'Cash on Delivery',
-  upi: 'UPI',
-  card: 'Card',
-  online: 'Online Payment',
+  razorpay: 'Online Payment (Razorpay)',
+  online: 'Online Payment (Razorpay)',
+  upi: 'Online Payment (Razorpay - UPI)',
+  card: 'Online Payment (Razorpay - Card)',
 };
 
 const readOrder = () => {
@@ -60,7 +60,7 @@ export default function OrderSuccess() {
   const displayOrderId = order.orderNumber || order.id || order._id;
   const displayShipping = order.shipping ?? order.shippingFee ?? 0;
   const displayTotal = order.total ?? order.totalAmount ?? 0;
-  const displayPayment = order.payment || order.paymentChannel || order.paymentMethod || 'cod';
+  const displayPayment = order.payment || order.paymentChannel || order.paymentMethod || 'razorpay';
 
   return (
     <div className="bg-[#fcfaf8] min-h-screen py-12 px-4 md:px-12 font-sans">
@@ -133,6 +133,11 @@ export default function OrderSuccess() {
               <div>
                 <h2 className="text-sm font-bold text-gray-800 mb-2">Payment</h2>
                 <p className="text-sm text-gray-600">{paymentLabels[displayPayment] ?? displayPayment}</p>
+                {order.razorpayPaymentId && (
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Payment ID: <span className="font-mono text-gray-700">{order.razorpayPaymentId}</span>
+                  </p>
+                )}
                 <div className="mt-3 space-y-1 text-sm">
                   <div className="flex justify-between text-gray-600">
                     <span>Subtotal</span>

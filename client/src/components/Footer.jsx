@@ -9,6 +9,7 @@ import {
   FaPhone,
   FaYoutube,
 } from 'react-icons/fa';
+import BrandLogo from './BrandLogo';
 
 const quickLinks = [
   { to: '/', label: 'होम (Home)' },
@@ -31,9 +32,9 @@ export default function Footer() {
     <footer className="bg-[#1f4e3b] text-white pt-16 pb-8 px-4 md:px-12 font-sans">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
         <div className="space-y-4">
-          <div className="flex items-center bg-white p-2 rounded w-max">
-            <span className="text-[#3a5a40] text-xl font-bold">Baali Ayurveda</span>
-          </div>
+          <Link to="/" className="inline-flex items-center bg-white px-3 py-2 rounded-xl w-max shadow-xs">
+            <BrandLogo compact />
+          </Link>
           <p className="text-sm text-gray-300 pr-4 leading-relaxed">
             हम प्रकृति की शक्ति में विश्वास करते हैं। हमारे आयुर्वेदिक उत्पाद आपकी रोज़मर्रा की देखभाल के लिए सुरक्षित,
             शुद्ध और प्रभावी हैं।

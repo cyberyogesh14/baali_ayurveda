@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
-  Banknote,
-  CreditCard,
   Lock,
+  ShieldCheck,
   ShoppingBag,
-  Smartphone,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -22,14 +20,31 @@ const initialForm = {
   city: '',
   state: '',
   pincode: '',
-  payment: 'cod',
 };
 
-const paymentOptions = [
-  { id: 'cod', label: 'Cash on Delivery', desc: 'Pay when your order arrives', icon: <Banknote size={20} /> },
-  { id: 'upi', label: 'UPI', desc: 'Google Pay, PhonePe, Paytm', icon: <Smartphone size={20} /> },
-  { id: 'card', label: 'Card', desc: 'Credit or debit card', icon: <CreditCard size={20} /> },
-];
+const RAZORPAY_SCRIPT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
+
+function ensureRazorpayLoaded() {
+  if (typeof window !== 'undefined' && typeof window.Razorpay === 'function') {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const existing = document.querySelector(`script[src="${RAZORPAY_SCRIPT_SRC}"]`);
+    if (existing) {
+      existing.addEventListener('load', () => resolve(typeof window.Razorpay === 'function'), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      // In case it already finished loading or failed silently
+      setTimeout(() => resolve(typeof window.Razorpay === 'function'), 1500);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = RAZORPAY_SCRIPT_SRC;
+    script.async = true;
+    script.onload = () => resolve(typeof window.Razorpay === 'function');
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+}
 
 export default function Checkout() {
   const { items, subtotal, shipping, total, totalItems, clearCart } = useCart();
@@ -43,7 +58,9 @@ export default function Checkout() {
   });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [paymentPhase, setPaymentPhase] = useState('');
   const [submitError, setSubmitError] = useState('');
+  const pendingOrderRef = useRef(null);
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -76,27 +93,134 @@ export default function Checkout() {
     }
 
     setSubmitting(true);
+    setPaymentPhase('creating');
+
     try {
-      const { order } = await apiFetch('/api/orders/guest', {
+      const sdkReady = await ensureRazorpayLoaded();
+      if (!sdkReady) {
+        throw new Error(
+          'Unable to load Razorpay payment gateway. Please check your connection and try again.'
+        );
+      }
+
+      const createRes = await apiFetch('/api/payments/razorpay/guest/create-order', {
         method: 'POST',
         body: JSON.stringify({
-          customer: form,
-          payment: form.payment,
+          customer: {
+            firstName: form.firstName.trim(),
+            lastName: form.lastName.trim(),
+            email: form.email.trim(),
+            phone: form.phone.trim(),
+          },
+          shippingAddress: {
+            firstName: form.firstName.trim(),
+            lastName: form.lastName.trim(),
+            phone: form.phone.trim(),
+            address: form.address.trim(),
+            city: form.city.trim(),
+            state: form.state.trim(),
+            pincode: form.pincode.trim(),
+          },
           items: items.map((item) => ({
             productId: item.productId || undefined,
             slug: item.slug ?? item.id,
             qty: item.qty,
           })),
+          pendingOrderId: pendingOrderRef.current?.internalOrderId || undefined,
+          pendingRazorpayOrderId: pendingOrderRef.current?.razorpayOrderId || undefined,
         }),
       });
 
-      localStorage.setItem('baali-last-order', JSON.stringify(order));
-      clearCart();
-      navigate('/order-success');
+      const orderData = createRes.data || createRes;
+      const razorpayOrderId = orderData.razorpayOrderId || orderData.order_id;
+      const razorpayKeyId = orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
+
+      if (!razorpayOrderId || !razorpayKeyId) {
+        throw new Error('Payment gateway could not initialize this order. Please try again.');
+      }
+
+      pendingOrderRef.current = {
+        internalOrderId: orderData.internalOrderId,
+        razorpayOrderId,
+      };
+
+      const options = {
+        key: razorpayKeyId,
+        amount: orderData.amount,
+        currency: orderData.currency || 'INR',
+        name: 'Baali Ayurveda',
+        description: orderData.orderNumber
+          ? `Order ${orderData.orderNumber}`
+          : 'Baali Ayurveda Order',
+        order_id: razorpayOrderId,
+        prefill: {
+          name: `${form.firstName.trim()} ${form.lastName.trim()}`.trim(),
+          email: form.email.trim(),
+          contact: form.phone.replace(/\D/g, ''),
+        },
+        theme: {
+          color: '#1f4e3b',
+        },
+        modal: {
+          ondismiss: () => {
+            setSubmitting(false);
+            setPaymentPhase('');
+            setSubmitError(
+              'Payment was cancelled. Your cart items are saved—click Pay Now to try again.'
+            );
+          },
+        },
+        handler: async (response) => {
+          setPaymentPhase('verifying');
+          setSubmitError('');
+          try {
+            const verifyRes = await apiFetch('/api/payments/razorpay/guest/verify', {
+              method: 'POST',
+              body: JSON.stringify({
+                internalOrderId: orderData.internalOrderId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                customer: {
+                  firstName: form.firstName.trim(),
+                  lastName: form.lastName.trim(),
+                  email: form.email.trim(),
+                },
+              }),
+            });
+
+            const confirmedOrder = verifyRes.order || verifyRes.data;
+            pendingOrderRef.current = null;
+            localStorage.setItem('baali-last-order', JSON.stringify(confirmedOrder));
+            clearCart();
+            navigate('/order-success');
+          } catch (verifyError) {
+            setSubmitting(false);
+            setPaymentPhase('');
+            setSubmitError(
+              verifyError.message ||
+                'Payment verification failed. Please contact support if money was debited.'
+            );
+          }
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (failure) => {
+        const reason =
+          failure?.error?.description ||
+          failure?.error?.reason ||
+          'Payment failed. Please try again.';
+        setSubmitting(false);
+        setPaymentPhase('');
+        setSubmitError(reason);
+      });
+      setPaymentPhase('checkout');
+      rzp.open();
     } catch (error) {
-      setSubmitError(error.message);
-    } finally {
       setSubmitting(false);
+      setPaymentPhase('');
+      setSubmitError(error.message || 'Unable to start payment. Please try again.');
     }
   };
 
@@ -271,35 +395,25 @@ export default function Checkout() {
 
             <section className="bg-white rounded-2xl border border-gray-100 p-6">
               <h2 className="text-lg font-bold text-gray-800 mb-5">Payment Method</h2>
-              <div className="space-y-3">
-                {paymentOptions.map((option) => (
-                  <label
-                    key={option.id}
-                    className={`flex items-center gap-3 border rounded-xl p-4 cursor-pointer transition-colors ${
-                      form.payment === option.id
-                        ? 'border-[#a7c957] bg-[#f4f7ea]'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="payment"
-                      value={option.id}
-                      checked={form.payment === option.id}
-                      onChange={updateField}
-                      className="accent-[#1f4e3b]"
-                    />
-                    <span className="text-[#1f4e3b]">{option.icon}</span>
-                    <span className="flex-1">
-                      <span className="block text-sm font-semibold text-gray-800">{option.label}</span>
-                      <span className="block text-xs text-gray-500">{option.desc}</span>
-                    </span>
-                  </label>
-                ))}
+              <div className="flex items-center gap-3 border border-[#a7c957] bg-[#f4f7ea] rounded-xl p-4">
+                <span className="text-[#1f4e3b]">
+                  <ShieldCheck size={22} />
+                </span>
+                <div className="flex-1">
+                  <span className="block text-sm font-semibold text-gray-800">
+                    Online Payment via Razorpay
+                  </span>
+                  <span className="block text-xs text-gray-500">
+                    Pay securely with UPI (GPay, PhonePe, Paytm), Cards, NetBanking, or Wallets
+                  </span>
+                </div>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1f4e3b] bg-white px-2.5 py-1 rounded-full border border-[#a7c957]/60">
+                  Secure
+                </span>
               </div>
               <p className="text-xs text-gray-500 mt-4">
-                Prices and shipping are verified securely by our server on placement. Online payments are processed
-                securely via Razorpay.
+                Prices, taxes, and shipping are verified securely by our server before payment. All payments are
+                processed securely via Razorpay.
               </p>
             </section>
           </div>
@@ -356,7 +470,14 @@ export default function Checkout() {
                 disabled={submitting}
                 className="mt-5 w-full bg-[#1f4e3b] hover:bg-[#153629] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 rounded-full font-medium flex items-center justify-center gap-2 transition-colors"
               >
-                <Lock size={16} /> {submitting ? 'Placing order...' : 'Place Order'}
+                <Lock size={16} />{' '}
+                {submitting
+                  ? paymentPhase === 'verifying'
+                    ? 'Verifying payment...'
+                    : paymentPhase === 'checkout'
+                      ? 'Complete payment in Razorpay...'
+                      : 'Initializing payment...'
+                  : `Pay ${formatPrice(total)}`}
               </button>
               <p className="text-[11px] text-gray-500 text-center mt-3 leading-relaxed">
                 By placing this order you agree to our{' '}

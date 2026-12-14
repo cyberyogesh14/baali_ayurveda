@@ -663,7 +663,7 @@ const main = async () => {
     // Every rail the app actually renders, not a hand-written subset: a rail added
     // to catalogueCache later must be covered by this test automatically.
     assert.deepStrictEqual(Object.keys(observer.json.rails).sort(), seeded.json.rails.sort());
-    assert.ok(seeded.json.rails.length >= 4, 'expected the four catalogue rails to be seeded');
+    assert.ok(seeded.json.rails.length >= 2, 'expected the catalogue rails to be seeded');
     Object.entries(observer.json.rails).forEach(([name, value]) => {
       assert.strictEqual(value, null, `rail "${name}" survived an invalidation from another process`);
     });

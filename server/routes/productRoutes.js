@@ -8,8 +8,6 @@ const {
   updateProduct,
   deleteProduct,
   getFeaturedProducts,
-  getTataBS6Products,
-  getProductsByCondition,
   getBestDeals,
   searchProducts,
   getProductsByCategory,
@@ -20,10 +18,8 @@ const requireRole = require('../middleware/roleMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 
 router.get('/featured', getFeaturedProducts);
-router.get('/tata-bs6', getTataBS6Products);
 router.get('/best-deals', getBestDeals);
 router.get('/search', searchProducts);
-router.get('/condition/:condition', getProductsByCondition);
 router.get('/category/:categoryId', getProductsByCategory);
 router.get('/slug/:slug', getProductBySlug);
 

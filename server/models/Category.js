@@ -7,9 +7,9 @@ const categorySchema = new mongoose.Schema(
     slug: { type: String, unique: true },
     description: { type: String, default: '' },
     /**
-     * Optional SEO overrides for the category landing page
-     * (`/tata-car-parts/:slug`). Blank by default — the landing page then
-     * derives title/description from `name` / `description`.
+     * Optional SEO overrides for category landing pages (`/shop?category=:slug`).
+     * Blank by default — the landing page then derives title/description from
+     * `name` / `description`.
      */
     seoTitle: { type: String, default: '', trim: true, maxlength: 200 },
     seoDescription: { type: String, default: '', trim: true, maxlength: 500 },

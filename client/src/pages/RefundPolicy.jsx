@@ -67,11 +67,6 @@ export default function RefundPolicy() {
             typically credited to your original payment source within <strong>5–7 business days</strong>, depending on
             your bank or card issuer.
           </li>
-          <li>
-            <strong>Cash on Delivery (COD) Orders:</strong> Approved refunds for COD orders are transferred via UPI or
-            NEFT/IMPS bank transfer within <strong>5–7 business days</strong> after collecting verified bank/UPI
-            details.
-          </li>
         </ul>
       </section>
     </LegalPageLayout>

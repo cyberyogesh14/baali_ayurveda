@@ -55,61 +55,58 @@ export default function Home() {
 
   return (
     <div className="w-full font-sans bg-[#f9f8f4]">
-      <section className="relative w-full overflow-hidden px-4 md:px-12 py-12 md:py-16 flex items-center">
+      <section className="relative w-full overflow-hidden px-4 sm:px-6 md:px-12 py-10 sm:py-12 md:py-16 flex items-center">
         <div className="absolute inset-0 bg-gradient-to-r from-[#f4f2e9] to-[#e6ecd8] -z-10"></div>
 
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center w-full gap-8">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center w-full gap-8 md:gap-10">
           <motion.div
             initial={{ opacity: 0, x: -40 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7 }}
-            className="w-full md:w-1/2 pr-0 md:pr-8 space-y-6"
+            className="w-full md:w-1/2 pr-0 md:pr-8 space-y-5 sm:space-y-6"
           >
             <span className="inline-flex items-center gap-2 bg-white/70 text-[#1f4e3b] text-xs font-semibold px-3 py-1.5 rounded-full">
-              <Leaf size={14} className="text-[#a7c957]" /> 100% प्राकृतिक आयुर्वेदिक देखभाल
+              <Leaf size={14} className="text-[#a7c957] shrink-0" /> 100% प्राकृतिक आयुर्वेदिक देखभाल
             </span>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-[#1f4e3b] leading-tight">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-[#1f4e3b] leading-tight">
               प्रकृति की शुद्धता,
               <br />
               <span className="text-[#b58c54]">
-                अब आपकी रोज़मर्रा की
-                <br />
-                देखभाल में Baali Ayurveda
+                अब आपकी रोज़मर्रा की देखभाल में Baali Ayurveda
               </span>
             </h1>
-            <p className="text-gray-700 text-lg md:text-xl">
-              दंतमंजन, ऑर्गेनिक साबुन, हर्बल शैम्पू और फेस वॉश –<br />
-              आयुर्वेद से प्रेरित प्राकृतिक देखभाल।
+            <p className="text-gray-700 text-base sm:text-lg md:text-xl">
+              दंतमंजन, ऑर्गेनिक साबुन, हर्बल शैम्पू और फेस वॉश – आयुर्वेद से प्रेरित प्राकृतिक देखभाल।
             </p>
 
-            <div className="flex flex-wrap gap-4 pt-2">
+            <div className="flex flex-wrap gap-3 sm:gap-4 pt-2">
               <Link
                 to="/shop"
-                className="bg-[#1f4e3b] text-white px-6 py-3 rounded-full text-sm flex items-center gap-2 hover:bg-[#153629] transition-colors shadow-md"
+                className="bg-[#1f4e3b] text-white px-5 sm:px-6 py-3 rounded-full text-sm flex items-center gap-2 hover:bg-[#153629] transition-colors shadow-md"
               >
                 <ShoppingCart size={16} /> अभी खरीदें <ArrowRight size={16} />
               </Link>
               <Link
                 to="/ingredients"
-                className="text-[#1f4e3b] px-6 py-3 rounded-full text-sm flex items-center gap-2 hover:bg-white/60 transition-colors"
+                className="text-[#1f4e3b] px-5 sm:px-6 py-3 rounded-full text-sm flex items-center gap-2 hover:bg-white/60 transition-colors"
               >
                 सामग्री देखें <ArrowRight size={16} />
               </Link>
             </div>
 
-            <div className="flex items-center gap-6 pt-4 text-sm text-gray-600">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-4 text-sm text-gray-600">
               <div>
-                <p className="text-2xl font-bold text-[#1f4e3b]">10k+</p>
+                <p className="text-xl sm:text-2xl font-bold text-[#1f4e3b]">10k+</p>
                 <p className="text-xs">Happy customers</p>
               </div>
               <div className="h-8 w-px bg-gray-300" />
               <div>
-                <p className="text-2xl font-bold text-[#1f4e3b]">4.8/5</p>
+                <p className="text-xl sm:text-2xl font-bold text-[#1f4e3b]">4.8/5</p>
                 <p className="text-xs">Average rating</p>
               </div>
               <div className="h-8 w-px bg-gray-300" />
               <div>
-                <p className="text-2xl font-bold text-[#1f4e3b]">100%</p>
+                <p className="text-xl sm:text-2xl font-bold text-[#1f4e3b]">100%</p>
                 <p className="text-xs">Natural herbs</p>
               </div>
             </div>
@@ -121,7 +118,7 @@ export default function Home() {
             transition={{ duration: 0.7, delay: 0.15 }}
             className="w-full md:w-1/2 flex justify-center items-center relative"
           >
-            <div className="relative w-full h-[320px] md:h-[420px] flex justify-center items-center mix-blend-multiply">
+            <div className="relative w-full h-[240px] sm:h-[320px] md:h-[420px] flex justify-center items-center mix-blend-multiply">
               <img
                 src={HERO_IMAGE}
                 alt="Baali Ayurveda product collection"
@@ -129,8 +126,8 @@ export default function Home() {
                 loading="eager"
               />
             </div>
-            <div className="absolute bottom-4 left-2 md:left-6 bg-white/90 backdrop-blur rounded-xl px-4 py-3 shadow-md flex items-center gap-3">
-              <Shield size={20} className="text-[#1f4e3b]" />
+            <div className="absolute bottom-2 sm:bottom-4 left-2 md:left-6 bg-white/90 backdrop-blur rounded-xl px-3 py-2 sm:px-4 sm:py-3 shadow-md flex items-center gap-2.5 sm:gap-3">
+              <Shield size={18} className="text-[#1f4e3b] shrink-0" />
               <div>
                 <p className="text-xs font-bold text-gray-800">Shielded quality</p>
                 <p className="text-[10px] text-gray-500">Lab tested & safe</p>
@@ -141,9 +138,9 @@ export default function Home() {
       </section>
 
       <section className="border-y border-gray-200 bg-white py-6">
-        <div className="max-w-7xl mx-auto px-4 md:px-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {features.map((item) => (
-            <div key={item.title} className="flex items-center gap-4 justify-center md:justify-start">
+            <div key={item.title} className="flex items-center gap-4 justify-start">
               <div className="p-3 rounded-full border border-gray-100 shadow-sm bg-[#f9f8f4] flex-shrink-0 text-[#3a5a40]">
                 {item.icon}
               </div>
@@ -156,18 +153,18 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-14 px-4 md:px-12 max-w-7xl mx-auto">
-        <div className="text-center mb-10">
-          <h2 className="text-3xl font-bold text-[#1f4e3b] mb-2">श्रेणियाँ</h2>
+      <section className="py-10 sm:py-14 px-4 sm:px-6 md:px-12 max-w-7xl mx-auto">
+        <div className="text-center mb-8 sm:mb-10">
+          <h2 className="text-2xl sm:text-3xl font-bold text-[#1f4e3b] mb-2">श्रेणियाँ</h2>
           <p className="text-gray-500 text-sm">अपनी ज़रूरत के अनुसार प्राकृतिक देखभाल चुनें</p>
           <Leaf className="text-[#a7c957] mt-3 mx-auto" size={24} />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           {categories.map((category) => (
             <Link
               key={category.id}
               to={`/shop?category=${category.id}`}
-              className="group bg-white border border-gray-100 rounded-2xl p-6 text-center hover:border-[#a7c957] hover:shadow-md transition-all"
+              className="group bg-white border border-gray-100 rounded-2xl p-4 sm:p-6 text-center hover:border-[#a7c957] hover:shadow-md transition-all"
             >
               <div className="w-12 h-12 rounded-full bg-[#e9f0d3] text-[#1f4e3b] flex items-center justify-center mx-auto mb-3 group-hover:bg-[#1f4e3b] group-hover:text-white transition-colors">
                 <Leaf size={22} />
@@ -179,30 +176,30 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-14 px-4 md:px-12 max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-10">
+      <section className="py-10 sm:py-14 px-4 sm:px-6 md:px-12 max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8 sm:mb-10">
           <div>
-            <h2 className="text-3xl font-bold text-[#1f4e3b] mb-2">लोकप्रिय उत्पाद</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#1f4e3b] mb-2">लोकप्रिय उत्पाद</h2>
             <p className="text-gray-500 text-sm">प्राकृतिक, सुरक्षित और रोज़मर्रा की देखभाल के लिए</p>
           </div>
           <Link
             to="/shop"
-            className="text-sm font-semibold text-[#1f4e3b] flex items-center gap-1 hover:text-[#a7c957]"
+            className="text-sm font-semibold text-[#1f4e3b] flex items-center gap-1 hover:text-[#a7c957] w-max"
           >
             सभी उत्पाद देखें <ArrowRight size={16} />
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {featured.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
       </section>
 
-      <section className="py-16 px-4 md:px-12 bg-white">
+      <section className="py-12 sm:py-16 px-4 sm:px-6 md:px-12 bg-white">
         <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-3xl font-bold text-[#1f4e3b] mb-2">हमारे ग्राहक क्या कहते हैं</h2>
+          <div className="text-center mb-8 sm:mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#1f4e3b] mb-2">हमारे ग्राहक क्या कहते हैं</h2>
             <p className="text-gray-500 text-sm">असली लोग, असली अनुभव</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -224,10 +221,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="px-4 md:px-12 pb-16 max-w-7xl mx-auto">
-        <div className="bg-[#1f4e3b] rounded-3xl p-8 md:p-12 text-white relative overflow-hidden">
+      <section className="px-4 sm:px-6 md:px-12 py-12 sm:pb-16 max-w-7xl mx-auto">
+        <div className="bg-[#1f4e3b] rounded-3xl p-6 sm:p-8 md:p-12 text-white relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-white opacity-5 rounded-full translate-x-1/3 -translate-y-1/3"></div>
-          <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
             <div>
               <h2 className="text-2xl md:text-3xl font-bold mb-2">आयुर्वेद की शक्ति से जुड़ें</h2>
               <p className="text-white/80 max-w-xl text-sm">

@@ -112,33 +112,33 @@ export default function ProductDetails() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 md:px-12 pb-14">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10">
           <div>
-            <div className="relative bg-white rounded-3xl border border-gray-100 overflow-hidden h-[360px] md:h-[460px] flex items-center justify-center">
+            <div className="relative bg-white rounded-3xl border border-gray-100 overflow-hidden h-[280px] sm:h-[360px] md:h-[460px] flex items-center justify-center">
               <img
                 src={gallery[activeImage]}
                 alt={product.name}
-                className="w-full h-full object-contain p-8 mix-blend-multiply"
+                className="w-full h-full object-contain p-5 sm:p-8 mix-blend-multiply"
               />
               {discount > 0 && (
-                <span className="absolute top-4 left-4 bg-[#d4a373] text-white text-xs font-bold px-3 py-1.5 rounded-full">
+                <span className="absolute top-3 left-3 sm:top-4 sm:left-4 bg-[#d4a373] text-white text-xs font-bold px-3 py-1.5 rounded-full">
                   Save {discount}%
                 </span>
               )}
               {product.badge && (
-                <span className="absolute top-4 right-4 bg-[#1f4e3b] text-white text-xs font-semibold px-3 py-1.5 rounded-full">
+                <span className="absolute top-3 right-3 sm:top-4 sm:right-4 bg-[#1f4e3b] text-white text-xs font-semibold px-3 py-1.5 rounded-full">
                   {product.badge}
                 </span>
               )}
             </div>
             {gallery.length > 1 && (
-              <div className="flex gap-3 mt-4">
+              <div className="flex gap-3 mt-4 overflow-x-auto pb-1">
                 {gallery.map((image, index) => (
                   <button
                     key={image}
                     type="button"
                     onClick={() => setActiveImage(index)}
-                    className={`w-20 h-20 rounded-xl border-2 bg-white overflow-hidden ${
+                    className={`w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl border-2 bg-white overflow-hidden ${
                       activeImage === index ? 'border-[#a7c957]' : 'border-gray-100'
                     }`}
                   >
@@ -157,9 +157,9 @@ export default function ProductDetails() {
             <p className="text-xs uppercase tracking-wider text-[#a7c957] font-semibold">
               {product.nameHi}
             </p>
-            <h1 className="text-3xl md:text-4xl font-bold text-[#3a5a40] mt-1">{product.name}</h1>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-[#3a5a40] mt-1">{product.name}</h1>
 
-            <div className="flex items-center gap-2 mt-3">
+            <div className="flex flex-wrap items-center gap-2 mt-3">
               <div className="flex items-center gap-0.5">
                 {[...Array(5)].map((_, index) => (
                   <Star
@@ -177,8 +177,8 @@ export default function ProductDetails() {
               <span className="text-sm text-gray-400">({product.reviews} reviews)</span>
             </div>
 
-            <div className="flex items-end gap-3 mt-5">
-              <span className="text-3xl font-bold text-[#1f4e3b]">{formatPrice(product.price)}</span>
+            <div className="flex flex-wrap items-end gap-3 mt-5">
+              <span className="text-2xl sm:text-3xl font-bold text-[#1f4e3b]">{formatPrice(product.price)}</span>
               {product.mrp > product.price && (
                 <span className="text-lg text-gray-400 line-through">{formatPrice(product.mrp)}</span>
               )}
@@ -225,33 +225,35 @@ export default function ProductDetails() {
             </div>
 
             <div className="mt-6 flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={() => addItem(product, qty)}
-                disabled={!inStock}
-                className="flex-1 bg-[#1f4e3b] hover:bg-[#153629] disabled:opacity-50 disabled:cursor-not-allowed text-white py-3.5 rounded-full font-medium flex items-center justify-center gap-2 transition-colors"
-              >
-                <ShoppingCart size={18} /> Add to Cart
-              </button>
+              <div className="flex gap-3 sm:contents">
+                <button
+                  type="button"
+                  onClick={() => addItem(product, qty)}
+                  disabled={!inStock}
+                  className="flex-1 bg-[#1f4e3b] hover:bg-[#153629] disabled:opacity-50 disabled:cursor-not-allowed text-white py-3.5 rounded-full font-medium flex items-center justify-center gap-2 transition-colors"
+                >
+                  <ShoppingCart size={18} /> Add to Cart
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleWishlist}
+                  className={`sm:order-last w-12 h-12 shrink-0 self-center rounded-full border flex items-center justify-center transition-colors ${
+                    wishlisted
+                      ? 'border-[#d4a373] text-[#d4a373] bg-[#fdf8f3]'
+                      : 'border-gray-200 text-gray-500 hover:text-[#d4a373] hover:border-[#d4a373]'
+                  }`}
+                  aria-label="Add to wishlist"
+                >
+                  <Heart size={18} className={wishlisted ? 'fill-[#d4a373]' : ''} />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={handleBuyNow}
                 disabled={!inStock}
-                className="flex-1 bg-[#a7c957] hover:bg-[#8dae45] disabled:opacity-50 disabled:cursor-not-allowed text-white py-3.5 rounded-full font-medium transition-colors"
+                className="w-full sm:flex-1 bg-[#a7c957] hover:bg-[#8dae45] disabled:opacity-50 disabled:cursor-not-allowed text-white py-3.5 rounded-full font-medium transition-colors"
               >
                 Buy Now
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleWishlist}
-                className={`w-12 h-12 self-center rounded-full border flex items-center justify-center transition-colors ${
-                  wishlisted
-                    ? 'border-[#d4a373] text-[#d4a373] bg-[#fdf8f3]'
-                    : 'border-gray-200 text-gray-500 hover:text-[#d4a373] hover:border-[#d4a373]'
-                }`}
-                aria-label="Add to wishlist"
-              >
-                <Heart size={18} className={wishlisted ? 'fill-[#d4a373]' : ''} />
               </button>
             </div>
 
@@ -267,14 +269,14 @@ export default function ProductDetails() {
           </div>
         </div>
 
-        <div className="mt-14 bg-white rounded-3xl border border-gray-100 overflow-hidden">
-          <div className="flex border-b border-gray-100">
+        <div className="mt-10 sm:mt-14 bg-white rounded-3xl border border-gray-100 overflow-hidden">
+          <div className="flex border-b border-gray-100 overflow-x-auto">
             {tabs.map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setActiveTab(tab)}
-                className={`flex-1 px-4 py-4 text-sm font-semibold transition-colors ${
+                className={`flex-1 px-3 sm:px-4 py-3.5 sm:py-4 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
                   activeTab === tab
                     ? 'text-[#1f4e3b] border-b-2 border-[#a7c957] bg-[#f9f8f4]'
                     : 'text-gray-500 hover:text-[#1f4e3b]'
@@ -284,7 +286,7 @@ export default function ProductDetails() {
               </button>
             ))}
           </div>
-          <div className="p-6 md:p-8 text-sm text-gray-600 leading-relaxed">
+          <div className="p-5 sm:p-6 md:p-8 text-sm text-gray-600 leading-relaxed">
             {activeTab === 'Description' && <p>{product.description}</p>}
             {activeTab === 'Ingredients' && (
               <div className="flex flex-wrap gap-2">

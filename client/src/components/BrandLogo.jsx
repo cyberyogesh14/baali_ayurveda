@@ -58,18 +58,18 @@ export default function BrandLogo({ compact = false }) {
   }
 
   return (
-    <div className="inline-flex items-center gap-2.5">
-      <BrandMark size={42} className="shrink-0 shadow-xs rounded-xl" />
-      <div className="flex flex-col">
-        <div className="flex items-baseline gap-1.5 leading-none">
-          <span className="text-2xl sm:text-3xl font-bold text-[#1f4e3b] tracking-tight">
+    <div className="inline-flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <BrandMark size={42} className="w-9 h-9 sm:w-[42px] sm:h-[42px] shrink-0 shadow-xs rounded-xl" />
+      <div className="flex flex-col min-w-0">
+        <div className="flex items-baseline gap-1 sm:gap-1.5 leading-none">
+          <span className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#1f4e3b] tracking-tight">
             Baali
           </span>
-          <span className="text-[#d4a373] text-sm font-semibold tracking-wider uppercase">
+          <span className="text-[#d4a373] text-xs sm:text-sm font-semibold tracking-wider uppercase">
             Ayurveda
           </span>
         </div>
-        <span className="text-[9px] text-gray-500 tracking-widest mt-1">
+        <span className="text-[8px] sm:text-[9px] text-gray-500 tracking-wider sm:tracking-widest mt-1 truncate">
           शुद्ध आयुर्वेद | स्वस्थ जीवन
         </span>
       </div>

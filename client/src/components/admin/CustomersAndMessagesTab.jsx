@@ -159,7 +159,7 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
               <div className="p-8 text-center text-sm text-gray-500">No users found.</div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="bg-[#f8faf5] border-b border-gray-100 text-xs uppercase text-gray-500">
                     <tr>
                       <th className="py-3 px-4">User</th>

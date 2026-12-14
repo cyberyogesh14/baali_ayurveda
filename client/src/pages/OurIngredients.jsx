@@ -50,33 +50,33 @@ const ingredients = [
 
 export default function OurIngredients() {
   return (
-    <div className="bg-[#fcfaf8] min-h-screen py-16 px-4 md:px-12 font-sans">
+    <div className="bg-[#fcfaf8] min-h-screen py-10 sm:py-16 px-4 md:px-12 font-sans">
       
       {/* Page Header */}
-      <div className="max-w-3xl mx-auto text-center mb-16">
+      <div className="max-w-3xl mx-auto text-center mb-10 sm:mb-16">
         <div className="flex justify-center items-center gap-2 text-[#d4a373] mb-3">
           <Sparkles size={20} />
           <span className="font-semibold tracking-wider text-sm uppercase">Nature's Best</span>
           <Sparkles size={20} />
         </div>
-        <h1 className="text-3xl md:text-5xl font-bold text-[#3a5a40] mb-6">
+        <h1 className="text-3xl md:text-5xl font-bold text-[#3a5a40] mb-4 sm:mb-6">
           Our Sacred Ingredients
         </h1>
-        <p className="text-gray-600 text-lg leading-relaxed">
+        <p className="text-gray-600 text-base sm:text-lg leading-relaxed">
           We source the finest, purest, and most potent herbs directly from nature. 
           Discover the ancient Ayurvedic ingredients that make our formulations so effective.
         </p>
       </div>
 
       {/* Ingredients Grid */}
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-10">
         {ingredients.map((item) => (
           <div 
             key={item.id} 
-            className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-300 group flex flex-col items-center text-center"
+            className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-300 group flex flex-col items-center text-center"
           >
             {/* Circular Image Container */}
-            <div className="relative w-40 h-40 mb-6 rounded-full p-2 border-2 border-dashed border-[#a7c957] group-hover:border-[#3a5a40] transition-colors duration-300">
+            <div className="relative w-32 h-32 sm:w-40 sm:h-40 mb-5 sm:mb-6 rounded-full p-2 border-2 border-dashed border-[#a7c957] group-hover:border-[#3a5a40] transition-colors duration-300">
               <img 
                 src={item.image} 
                 alt={item.name} 
@@ -100,7 +100,7 @@ export default function OurIngredients() {
       </div>
 
       {/* Bottom Banner */}
-      <div className="max-w-7xl mx-auto mt-20 bg-[#1f4e3b] rounded-3xl p-8 md:p-12 text-center text-white shadow-lg relative overflow-hidden">
+      <div className="max-w-7xl mx-auto mt-12 sm:mt-20 bg-[#1f4e3b] rounded-3xl p-6 sm:p-8 md:p-12 text-center text-white shadow-lg relative overflow-hidden">
         {/* Decorative background circle */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-white opacity-5 rounded-full transform translate-x-1/2 -translate-y-1/2 pointer-events-none"></div>
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-white opacity-5 rounded-full transform -translate-x-1/2 translate-y-1/2 pointer-events-none"></div>

@@ -452,7 +452,7 @@ export default function ThermalInvoiceModal({
           </div>
         </div>
 
-        <div className="p-5 overflow-y-auto bg-[#eceae4] flex justify-center">
+        <div className="p-3 sm:p-5 overflow-y-auto bg-[#eceae4] flex justify-center">
           {loading ? (
             <div className="py-12 flex items-center gap-2 text-sm text-gray-600">
               <Loader2 size={18} className="animate-spin" /> Preparing thermal invoice...
@@ -461,7 +461,7 @@ export default function ThermalInvoiceModal({
             <div className="py-10 text-center text-sm text-red-600">{error}</div>
           ) : invoice ? (
             <div
-              className={`bg-white text-black shadow-md p-4 font-mono border border-gray-200 ${
+              className={`bg-white text-black shadow-md p-4 font-mono border border-gray-200 max-w-full ${
                 paperWidth === 58 ? 'w-[240px] text-[11px]' : 'w-[310px] text-[12px]'
               } leading-snug`}
             >

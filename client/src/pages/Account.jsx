@@ -203,25 +203,25 @@ export default function Account() {
     const displayedOrders = orders.length > 0 ? orders : fallbackOrder ? [fallbackOrder] : [];
 
     return (
-      <div className="bg-[#fcfaf8] min-h-screen py-10 px-4 md:px-12 font-sans">
+      <div className="bg-[#fcfaf8] min-h-screen py-8 sm:py-10 px-4 md:px-12 font-sans">
         <div className="max-w-5xl mx-auto">
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 flex flex-col sm:flex-row sm:items-center gap-5">
+          <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             {user.avatar?.url && !avatarBroken ? (
               <img
                 src={user.avatar.url}
                 alt={user.name || 'User avatar'}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarBroken(true)}
-                className="w-16 h-16 rounded-full object-cover border border-[#e9f0d3]"
+                className="w-16 h-16 rounded-full object-cover border border-[#e9f0d3] shrink-0"
               />
             ) : (
-              <div className="w-16 h-16 rounded-full bg-[#e9f0d3] text-[#1f4e3b] flex items-center justify-center text-xl font-bold">
+              <div className="w-16 h-16 rounded-full bg-[#e9f0d3] text-[#1f4e3b] flex items-center justify-center text-xl font-bold shrink-0">
                 {user.name?.charAt(0)?.toUpperCase() || 'B'}
               </div>
             )}
-            <div className="flex-1">
-              <h1 className="text-2xl font-bold text-[#3a5a40]">Welcome, {user.name}</h1>
-              <p className="text-sm text-gray-500">{user.email}</p>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#3a5a40] truncate">Welcome, {user.name}</h1>
+              <p className="text-sm text-gray-500 break-all">{user.email}</p>
               {(user.createdAt || user.joinedAt) && (
                 <p className="text-xs text-gray-400 mt-1">
                   Member since{' '}
@@ -282,7 +282,7 @@ export default function Account() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 mt-6">
+          <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 mt-6">
             <h2 className="text-lg font-bold text-gray-800 mb-4">Your Orders</h2>
             {displayedOrders.length > 0 ? (
               <div className="divide-y divide-gray-100">
@@ -335,7 +335,7 @@ export default function Account() {
   }
 
   return (
-    <div className="bg-[#fcfaf8] min-h-screen py-12 px-4 md:px-12 font-sans">
+    <div className="bg-[#fcfaf8] min-h-screen py-8 sm:py-12 px-4 md:px-12 font-sans">
       <div className="max-w-md mx-auto">
         <div className="text-center mb-8">
           <div className="w-16 h-16 rounded-full bg-[#e9f0d3] text-[#1f4e3b] flex items-center justify-center mx-auto mb-4">

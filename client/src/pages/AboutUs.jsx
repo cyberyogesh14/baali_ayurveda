@@ -7,15 +7,15 @@ export default function AboutUs() {
     <div id="aboutus" className="bg-white font-sans">
       
       {/* Hero / Story Section */}
-      <div className="max-w-7xl mx-auto py-16 px-4 md:px-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+      <div className="max-w-7xl mx-auto py-10 sm:py-16 px-4 md:px-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 items-center">
           
           {/* Image Side */}
           <div className="relative">
             <img 
               src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSQ8defLU-BPJc0sMpcph2zSr6Nwtq1DtPN900ofJNg41BJj2gWTnPGasno&s=10" 
               alt="Ayurvedic Herbs" 
-              className="rounded-2xl shadow-lg object-cover h-[400px] w-full"
+              className="rounded-2xl shadow-lg object-cover h-[260px] sm:h-[340px] md:h-[400px] w-full"
             />
             <div className="absolute -bottom-6 -right-6 bg-[#1f4e3b] text-white p-6 rounded-2xl shadow-xl hidden md:block">
               <p className="text-3xl font-bold text-[#a7c957]">100%</p>
@@ -46,14 +46,14 @@ export default function AboutUs() {
       </div>
 
       {/* Core Values Section */}
-      <div className="bg-gray-50 py-16 px-4 md:px-12">
+      <div className="bg-gray-50 py-12 sm:py-16 px-4 md:px-12">
         <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12">
+          <div className="text-center mb-10 sm:mb-12">
             <h2 className="text-2xl md:text-3xl font-bold text-[#3a5a40]">Why Choose Us?</h2>
             <div className="w-16 h-1 bg-[#a7c957] mx-auto mt-4 rounded-full"></div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 text-center">
             {/* Value 1 */}
             <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
               <div className="w-14 h-14 bg-[#e9f0d3] rounded-full flex items-center justify-center mx-auto mb-6 text-[#1f4e3b]">

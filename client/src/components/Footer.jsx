@@ -29,8 +29,8 @@ const serviceLinks = [
 
 export default function Footer() {
   return (
-    <footer className="bg-[#1f4e3b] text-white pt-16 pb-8 px-4 md:px-12 font-sans">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
+    <footer className="bg-[#1f4e3b] text-white pt-12 sm:pt-16 pb-8 px-4 sm:px-6 md:px-12 font-sans">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10 sm:mb-12">
         <div className="space-y-4">
           <Link to="/" className="inline-flex items-center bg-white px-3 py-2 rounded-xl w-max shadow-xs">
             <BrandLogo compact />
@@ -115,9 +115,9 @@ export default function Footer() {
                 +91 82950-66245
               </a>
             </li>
-            <li className="flex items-center gap-3">
+            <li className="flex items-center gap-3 min-w-0">
               <FaEnvelope size={18} className="text-[#a7c957] shrink-0" />
-              <a href="mailto:support@baaliayurveda.com" className="hover:text-white">
+              <a href="mailto:support@baaliayurveda.com" className="hover:text-white break-all">
                 support@baaliayurveda.com
               </a>
             </li>
@@ -125,9 +125,9 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto border-t border-white/20 pt-6 mt-6 flex flex-col md:flex-row justify-between items-center text-xs text-gray-400">
+      <div className="max-w-7xl mx-auto border-t border-white/20 pt-6 mt-6 flex flex-col md:flex-row justify-between items-center text-center md:text-left text-xs text-gray-400">
         <p>© {new Date().getFullYear()} Baali Ayurveda. सर्वाधिकार सुरक्षित।</p>
-        <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 mt-4 md:mt-0">
+        <div className="flex flex-wrap justify-center gap-x-3 sm:gap-x-4 gap-y-2 mt-4 md:mt-0">
           <Link to="/privacy-policy" className="hover:text-white">
             गोपनीयता नीति (Privacy Policy)
           </Link>

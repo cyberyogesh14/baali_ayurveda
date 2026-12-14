@@ -251,19 +251,19 @@ export default function Checkout() {
     errors[field] ? <p className="text-xs text-red-500 mt-1">{errors[field]}</p> : null;
 
   return (
-    <div className="bg-[#fcfaf8] min-h-screen py-10 px-4 md:px-12 font-sans">
+    <div className="bg-[#fcfaf8] min-h-screen py-8 sm:py-10 px-4 md:px-12 font-sans">
       <div className="max-w-7xl mx-auto">
         <Link
           to="/cart"
-          className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-[#1f4e3b] mb-6"
+          className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-[#1f4e3b] mb-4 sm:mb-6"
         >
           <ArrowLeft size={16} /> Back to cart
         </Link>
-        <h1 className="text-3xl font-bold text-[#3a5a40] mb-8">Checkout</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#3a5a40] mb-6 sm:mb-8">Checkout</h1>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
           <div className="lg:col-span-2 space-y-6">
-            <section className="bg-white rounded-2xl border border-gray-100 p-6">
+            <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
               <h2 className="text-lg font-bold text-gray-800 mb-5">Contact Information</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -328,7 +328,7 @@ export default function Checkout() {
               </div>
             </section>
 
-            <section className="bg-white rounded-2xl border border-gray-100 p-6">
+            <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
               <h2 className="text-lg font-bold text-gray-800 mb-5">Shipping Address</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
@@ -393,13 +393,13 @@ export default function Checkout() {
               </div>
             </section>
 
-            <section className="bg-white rounded-2xl border border-gray-100 p-6">
+            <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
               <h2 className="text-lg font-bold text-gray-800 mb-5">Payment Method</h2>
-              <div className="flex items-center gap-3 border border-[#a7c957] bg-[#f4f7ea] rounded-xl p-4">
-                <span className="text-[#1f4e3b]">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 border border-[#a7c957] bg-[#f4f7ea] rounded-xl p-4">
+                <span className="text-[#1f4e3b] shrink-0">
                   <ShieldCheck size={22} />
                 </span>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <span className="block text-sm font-semibold text-gray-800">
                     Online Payment via Razorpay
                   </span>
@@ -407,7 +407,7 @@ export default function Checkout() {
                     Pay securely with UPI (GPay, PhonePe, Paytm), Cards, NetBanking, or Wallets
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1f4e3b] bg-white px-2.5 py-1 rounded-full border border-[#a7c957]/60">
+                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-[#1f4e3b] bg-white px-2.5 py-1 rounded-full border border-[#a7c957]/60">
                   Secure
                 </span>
               </div>
@@ -419,7 +419,7 @@ export default function Checkout() {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 sticky top-40">
+            <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 sticky top-28 lg:top-32">
               <h2 className="text-lg font-bold text-gray-800 mb-4">
                 Order Summary ({totalItems})
               </h2>
@@ -437,7 +437,7 @@ export default function Checkout() {
                       </p>
                       <p className="text-xs text-gray-500">Qty {item.qty}</p>
                     </div>
-                    <span className="text-sm font-semibold text-gray-800">
+                    <span className="text-sm font-semibold text-gray-800 shrink-0">
                       {formatPrice(item.price * item.qty)}
                     </span>
                   </div>

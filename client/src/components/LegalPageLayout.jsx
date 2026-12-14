@@ -18,13 +18,13 @@ export default function LegalPageLayout({
   const { pathname } = useLocation();
 
   return (
-    <div className="bg-[#fcfaf8] min-h-screen py-12 md:py-16 px-4 md:px-12 font-sans">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <div className="bg-white rounded-3xl border border-gray-100 p-7 md:p-10 shadow-sm">
+    <div className="bg-[#fcfaf8] min-h-screen py-8 sm:py-12 md:py-16 px-4 md:px-12 font-sans">
+      <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
+        <div className="bg-white rounded-3xl border border-gray-100 p-5 sm:p-7 md:p-10 shadow-sm">
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-[#e9f0d3] text-[#1f4e3b] mb-4">
-            <ShieldCheck size={14} /> Baali Ayurveda Legal &amp; Compliance
+            <ShieldCheck size={14} className="shrink-0" /> Baali Ayurveda Legal &amp; Compliance
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold text-[#1f4e3b]">{title}</h1>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-[#1f4e3b]">{title}</h1>
           {subtitle && (
             <p className="text-gray-600 mt-3 text-sm md:text-base leading-relaxed">{subtitle}</p>
           )}
@@ -53,11 +53,11 @@ export default function LegalPageLayout({
           </nav>
         </div>
 
-        <article className="bg-white rounded-3xl border border-gray-100 p-7 md:p-10 shadow-sm space-y-7 text-gray-700 text-sm md:text-[15px] leading-relaxed">
+        <article className="bg-white rounded-3xl border border-gray-100 p-5 sm:p-7 md:p-10 shadow-sm space-y-7 text-gray-700 text-sm md:text-[15px] leading-relaxed">
           {children}
         </article>
 
-        <div className="bg-[#1f4e3b] text-white rounded-3xl p-7 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-[#1f4e3b] text-white rounded-3xl p-5 sm:p-7 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <h2 className="text-lg font-bold">Grievance &amp; Customer Support</h2>
             <p className="text-xs md:text-sm text-gray-200 max-w-xl">

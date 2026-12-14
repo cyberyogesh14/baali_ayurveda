@@ -118,8 +118,8 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
   return (
     <div className="space-y-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="flex flex-col sm:flex-row flex-1 flex-wrap items-stretch sm:items-center gap-3">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
             <Search size={16} className="absolute left-3.5 top-3 text-gray-400" />
             <input
               type="search"
@@ -133,7 +133,7 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
+            className="w-full sm:w-auto px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
           >
             <option value="all">All Categories</option>
             {categories.map((cat) => (
@@ -146,7 +146,7 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
+            className="w-full sm:w-auto px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
           >
             <option value="all">All Status</option>
             <option value="active">Active Only</option>
@@ -157,7 +157,7 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-2 bg-[#1f4e3b] hover:bg-[#153629] text-white px-5 py-2.5 rounded-full text-sm font-medium transition-colors"
+          className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-[#1f4e3b] hover:bg-[#153629] text-white px-5 py-2.5 rounded-full text-sm font-medium transition-colors shrink-0"
         >
           <PackagePlus size={18} /> Add Product
         </button>

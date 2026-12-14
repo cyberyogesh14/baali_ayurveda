@@ -63,13 +63,13 @@ export default function OrderSuccess() {
   const displayPayment = order.payment || order.paymentChannel || order.paymentMethod || 'razorpay';
 
   return (
-    <div className="bg-[#fcfaf8] min-h-screen py-12 px-4 md:px-12 font-sans">
+    <div className="bg-[#fcfaf8] min-h-screen py-8 sm:py-12 px-4 md:px-12 font-sans">
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-8">
-          <div className="w-20 h-20 rounded-full bg-[#e9f0d3] text-[#1f4e3b] flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 size={40} />
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#e9f0d3] text-[#1f4e3b] flex items-center justify-center mx-auto mb-4">
+            <CheckCircle2 size={36} />
           </div>
-          <h1 className="text-3xl font-bold text-[#3a5a40]">Order Confirmed</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#3a5a40]">Order Confirmed</h1>
           <p className="text-gray-500 mt-2">
             Thank you, {customer.firstName}! Your order has been placed successfully.
           </p>
@@ -87,7 +87,7 @@ export default function OrderSuccess() {
             <span className="font-semibold">{formattedDelivery}</span>
           </div>
 
-          <div className="p-6 space-y-5">
+          <div className="p-4 sm:p-6 space-y-5">
             <div>
               <h2 className="text-sm font-bold text-gray-800 mb-3">Items</h2>
               <div className="space-y-3">

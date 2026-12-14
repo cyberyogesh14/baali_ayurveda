@@ -157,11 +157,11 @@ export default function Shop() {
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => setShowFilters((prev) => !prev)}
-              className="lg:hidden flex items-center gap-2 border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700"
+              className="lg:hidden flex items-center justify-center gap-2 border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 shrink-0"
             >
               <SlidersHorizontal size={16} /> Filters
             </button>
@@ -169,7 +169,7 @@ export default function Shop() {
               value={sort}
               onChange={(event) => setSort(event.target.value)}
               aria-label="Sort products"
-              className="border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:border-[#a7c957]"
+              className="flex-1 lg:flex-initial min-w-0 border border-gray-200 rounded-xl px-3 sm:px-4 py-3 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:border-[#a7c957]"
             >
               {sortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -182,7 +182,7 @@ export default function Shop() {
 
         <div className="flex flex-col lg:flex-row gap-8">
           <aside className="hidden lg:block w-64 shrink-0">
-            <div className="bg-white rounded-2xl border border-gray-100 p-5 sticky top-40">{filtersPanel}</div>
+            <div className="bg-white rounded-2xl border border-gray-100 p-5 sticky top-28 lg:top-32">{filtersPanel}</div>
           </aside>
 
           {showFilters && (
@@ -220,7 +220,7 @@ export default function Shop() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
                 {filteredProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}

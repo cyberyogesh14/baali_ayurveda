@@ -48,24 +48,24 @@ export default function Contact() {
     }`;
 
   return (
-    <div className="bg-[#fcfaf8] min-h-screen py-16 px-4 md:px-12 font-sans">
-      <div className="max-w-3xl mx-auto text-center mb-16">
-        <h1 className="text-3xl md:text-5xl font-bold text-[#3a5a40] mb-6">Get in Touch</h1>
-        <p className="text-gray-600 text-lg leading-relaxed">
+    <div className="bg-[#fcfaf8] min-h-screen py-10 sm:py-16 px-4 md:px-12 font-sans">
+      <div className="max-w-3xl mx-auto text-center mb-10 sm:mb-16">
+        <h1 className="text-3xl md:text-5xl font-bold text-[#3a5a40] mb-4 sm:mb-6">Get in Touch</h1>
+        <p className="text-gray-600 text-base sm:text-lg leading-relaxed">
           Have a question about our Ayurvedic products or need help choosing the right remedy? We're here to
           guide you on your wellness journey.
         </p>
       </div>
 
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
-        <div className="space-y-8">
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 flex items-start gap-6 hover:shadow-md transition-shadow">
-            <div className="w-14 h-14 bg-[#e9f0d3] rounded-full flex items-center justify-center shrink-0 text-[#1f4e3b]">
-              <MapPin size={24} />
+      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 items-start">
+        <div className="space-y-6 sm:space-y-8">
+          <div className="bg-white p-5 sm:p-8 rounded-3xl shadow-sm border border-gray-100 flex items-start gap-4 sm:gap-6 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#e9f0d3] rounded-full flex items-center justify-center shrink-0 text-[#1f4e3b]">
+              <MapPin size={22} />
             </div>
-            <div>
-              <h3 className="text-xl font-bold text-gray-800 mb-2">Our Store</h3>
-              <p className="text-gray-600 leading-relaxed">
+            <div className="min-w-0">
+              <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-2">Our Store</h3>
+              <p className="text-gray-600 leading-relaxed text-sm sm:text-base">
                 Baali Ayurveda,<br />
                 Jind Applo Road,<br />
                 Jind, Haryana 126102, India
@@ -73,39 +73,39 @@ export default function Contact() {
             </div>
           </div>
 
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 flex items-start gap-6 hover:shadow-md transition-shadow">
-            <div className="w-14 h-14 bg-[#e9f0d3] rounded-full flex items-center justify-center shrink-0 text-[#1f4e3b]">
-              <Phone size={24} />
+          <div className="bg-white p-5 sm:p-8 rounded-3xl shadow-sm border border-gray-100 flex items-start gap-4 sm:gap-6 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#e9f0d3] rounded-full flex items-center justify-center shrink-0 text-[#1f4e3b]">
+              <Phone size={22} />
             </div>
-            <div>
-              <h3 className="text-xl font-bold text-gray-800 mb-2">Call Us</h3>
-              <p className="text-gray-600 mb-1">
+            <div className="min-w-0">
+              <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-2">Call Us</h3>
+              <p className="text-gray-600 mb-1 text-sm sm:text-base">
                 <a href="tel:+918295066245" className="hover:text-[#1f4e3b]">
                   +91 82950 66245
                 </a>
               </p>
-              <p className="text-gray-600">Customer support & product guidance</p>
+              <p className="text-gray-600 text-sm sm:text-base">Customer support & product guidance</p>
               <p className="text-sm text-[#a7c957] mt-2 font-medium">Mon - Sat (9:00 AM to 6:00 PM)</p>
             </div>
           </div>
 
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 flex items-start gap-6 hover:shadow-md transition-shadow">
-            <div className="w-14 h-14 bg-[#e9f0d3] rounded-full flex items-center justify-center shrink-0 text-[#1f4e3b]">
-              <Mail size={24} />
+          <div className="bg-white p-5 sm:p-8 rounded-3xl shadow-sm border border-gray-100 flex items-start gap-4 sm:gap-6 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#e9f0d3] rounded-full flex items-center justify-center shrink-0 text-[#1f4e3b]">
+              <Mail size={22} />
             </div>
-            <div>
-              <h3 className="text-xl font-bold text-gray-800 mb-2">Email Us</h3>
-              <p className="text-gray-600 mb-1">
-                <a href="mailto:support@baaliayurveda.com" className="hover:text-[#1f4e3b]">
+            <div className="min-w-0">
+              <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-2">Email Us</h3>
+              <p className="text-gray-600 mb-1 text-sm sm:text-base">
+                <a href="mailto:support@baaliayurveda.com" className="hover:text-[#1f4e3b] break-all">
                   support@baaliayurveda.com
                 </a>
               </p>
-              <p className="text-gray-600">We usually reply within 24 hours.</p>
+              <p className="text-gray-600 text-sm sm:text-base">We usually reply within 24 hours.</p>
             </div>
           </div>
         </div>
 
-        <div className="bg-white p-8 md:p-10 rounded-3xl shadow-md border border-gray-100">
+        <div className="bg-white p-5 sm:p-8 md:p-10 rounded-3xl shadow-md border border-gray-100">
           <h2 className="text-2xl font-bold text-[#3a5a40] mb-6">Send us a Message</h2>
 
           {submitted ? (

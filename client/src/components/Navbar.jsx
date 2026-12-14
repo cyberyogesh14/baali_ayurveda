@@ -49,20 +49,20 @@ export default function Navbar() {
 
   return (
     <header className="w-full font-sans sticky top-0 z-50">
-      <div className="bg-[#1f4e3b] text-white text-xs py-2 px-4 md:px-12 flex justify-between items-center">
-        <div className="flex space-x-6 items-center">
-          <span className="flex items-center gap-1">
-            <Leaf size={14} /> प्राकृतिक देखभाल
+      <div className="bg-[#1f4e3b] text-white text-[11px] sm:text-xs py-2 px-3 sm:px-4 md:px-12 flex justify-between items-center gap-2">
+        <div className="flex items-center gap-3 sm:gap-6 min-w-0">
+          <span className="flex items-center gap-1 truncate">
+            <Leaf size={14} className="shrink-0" /> प्राकृतिक देखभाल
           </span>
           <span className="hidden md:inline">शुद्ध आयुर्वेद</span>
           <span className="hidden md:inline">भारत में डिलीवरी</span>
         </div>
-        <div className="flex space-x-6 items-center">
+        <div className="flex items-center gap-3 sm:gap-6 shrink-0">
           <span className="hidden sm:flex items-center gap-1">
             <span className="text-[10px]">🚚</span> पूरे भारत में डिलीवरी
           </span>
-          <Link to="/contact" className="flex items-center gap-1 border-l border-white/30 pl-4 hover:text-[#a7c957]">
-            <Phone size={14} /> कस्टमर सपोर्ट
+          <Link to="/contact" className="flex items-center gap-1 border-l border-white/30 pl-3 sm:pl-4 hover:text-[#a7c957] whitespace-nowrap">
+            <Phone size={14} className="shrink-0" /> कस्टमर सपोर्ट
           </Link>
           <span className="hidden md:flex items-center gap-1 border-l border-white/30 pl-4">
             <img src="https://flagcdn.com/w20/in.png" alt="IN flag" className="w-4 h-3" />
@@ -71,8 +71,8 @@ export default function Navbar() {
         </div>
       </div>
 
-      <div className="bg-white py-4 px-4 md:px-12 flex justify-between items-center shadow-sm">
-        <Link to="/" className="flex items-center" aria-label="Baali Ayurveda Home">
+      <div className="bg-white py-3 sm:py-4 px-3 sm:px-4 md:px-12 flex justify-between items-center gap-2 shadow-sm">
+        <Link to="/" className="flex items-center min-w-0" aria-label="Baali Ayurveda Home">
           <BrandLogo />
         </Link>
 
@@ -89,7 +89,7 @@ export default function Navbar() {
           )}
         </nav>
 
-        <div className="flex items-center space-x-4 md:space-x-6">
+        <div className="flex items-center gap-3 sm:gap-4 md:gap-6 shrink-0">
           <form onSubmit={handleSearch} className="relative hidden md:block">
             <input
               type="search"
@@ -123,15 +123,17 @@ export default function Navbar() {
           <button
             type="button"
             onClick={openCart}
-            className="flex flex-col items-center text-gray-600 hover:text-[#3a5a40] relative"
+            className="flex flex-col items-center text-gray-600 hover:text-[#3a5a40] px-1"
             aria-label="Open cart"
           >
-            <ShoppingCart size={20} />
-            {totalItems > 0 && (
-              <span className="absolute -top-2 -right-2 bg-[#d4a373] text-white text-[10px] font-bold min-w-5 h-5 px-1 rounded-full flex items-center justify-center">
-                {totalItems > 99 ? '99+' : totalItems}
-              </span>
-            )}
+            <span className="relative inline-flex">
+              <ShoppingCart size={20} />
+              {totalItems > 0 && (
+                <span className="absolute -top-2 -right-2.5 bg-[#d4a373] text-white text-[10px] font-bold min-w-5 h-5 px-1 rounded-full flex items-center justify-center">
+                  {totalItems > 99 ? '99+' : totalItems}
+                </span>
+              )}
+            </span>
             <span className="text-[10px] mt-1">कार्ट</span>
           </button>
 

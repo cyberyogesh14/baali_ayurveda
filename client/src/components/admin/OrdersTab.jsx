@@ -106,8 +106,8 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 flex-1">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 flex-1">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
             <Search size={16} className="absolute left-3.5 top-3 text-gray-400" />
             <input
               type="search"
@@ -121,7 +121,7 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
+            className="w-full sm:w-auto px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
           >
             <option value="all">All Order Statuses</option>
             {ORDER_STATUSES.map((st) => (
@@ -132,7 +132,7 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
           </select>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-gray-700 bg-white border border-gray-200 px-4 py-2 rounded-full cursor-pointer">
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-gray-700 bg-white border border-gray-200 px-4 py-2 rounded-full cursor-pointer w-full sm:w-max">
           <input
             type="checkbox"
             checked={autoPrintOnConfirm}
@@ -150,7 +150,7 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
           <div className="p-10 text-center text-sm text-gray-500">No orders found.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="bg-[#f8faf5] border-b border-gray-100 text-xs uppercase text-gray-500">
                 <tr>
                   <th className="py-3.5 px-4">Order / Auto Invoice</th>

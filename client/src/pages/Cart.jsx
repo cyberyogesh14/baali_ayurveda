@@ -40,9 +40,9 @@ export default function Cart() {
   }
 
   return (
-    <div className="bg-[#fcfaf8] min-h-screen py-10 px-4 md:px-12 font-sans">
+    <div className="bg-[#fcfaf8] min-h-screen py-8 sm:py-10 px-4 md:px-12 font-sans">
       <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold text-[#3a5a40] mb-1">Shopping Cart</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#3a5a40] mb-1">Shopping Cart</h1>
         <p className="text-sm text-gray-500 mb-8">
           {totalItems} item{totalItems === 1 ? '' : 's'} in your cart
         </p>
@@ -59,17 +59,17 @@ export default function Cart() {
             {items.map((item) => (
               <div
                 key={item.id}
-                className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row gap-4"
+                className="bg-white rounded-2xl border border-gray-100 p-3.5 sm:p-4 flex flex-row gap-3 sm:gap-4"
               >
                 <Link to={`/shop/${item.slug}`} className="shrink-0">
                   <img
                     src={item.image}
                     alt={item.name}
-                    className="w-full sm:w-28 h-28 object-contain bg-[#f9f8f4] rounded-xl mix-blend-multiply"
+                    className="w-20 h-20 sm:w-28 sm:h-28 object-contain bg-[#f9f8f4] rounded-xl mix-blend-multiply"
                   />
                 </Link>
 
-                <div className="flex-1 flex flex-col">
+                <div className="flex-1 min-w-0 flex flex-col">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <Link
@@ -132,7 +132,7 @@ export default function Cart() {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 sticky top-40">
+            <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 sticky top-28 lg:top-32">
               <h2 className="text-lg font-bold text-gray-800 mb-4">Order Summary</h2>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between text-gray-600">

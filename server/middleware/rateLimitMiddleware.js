@@ -1,27 +1,36 @@
 const rateLimit = require('express-rate-limit');
+const jwt = require('jsonwebtoken');
 const { config } = require('../config/env');
 const { buildStore } = require('./rateLimitStore');
 
 /**
  * Rate limiting.
  *
- * The limits themselves are unchanged from before this file supported multiple
- * workers: api 100/15min per IP, auth 20, email 30, OTP 10, payment 60. Only the
- * *counter store* is now pluggable, so raising worker count no longer multiplies
- * every limit by the worker count.
- *
  * When Redis is configured every limiter shares one store; when it is not,
  * `buildStore` returns undefined and `express-rate-limit` falls back to its own
- * in-process MemoryStore, which is exactly the previous behaviour. Development is
- * therefore unchanged and still needs no Redis.
+ * in-process MemoryStore.
  */
+
+const isVerifiedStaffOrAdmin = (req) => {
+  const header = req.headers?.authorization || '';
+  if (!header.startsWith('Bearer ') || !process.env.JWT_SECRET) return false;
+  const token = header.slice(7).trim();
+  if (!token) return false;
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    return decoded?.role === 'admin' || decoded?.role === 'staff';
+  } catch {
+    return false;
+  }
+};
 
 // Override with API_RATE_LIMIT_MAX when running the automated test harness,
 // which legitimately makes many API calls from a single IP.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: Number(process.env.API_RATE_LIMIT_MAX) || 100,
+  max: Number(process.env.API_RATE_LIMIT_MAX) || 600,
   store: buildStore('api', { windowMs: 15 * 60 * 1000 }),
+  skip: (req) => req.path.startsWith('/admin') && isVerifiedStaffOrAdmin(req),
   message: {
     success: false,
     message: 'Too many requests, please try again later',

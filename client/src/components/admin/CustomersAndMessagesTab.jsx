@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Mail, Search, ShieldCheck, ShieldOff } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 
@@ -8,6 +8,8 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
 
   const loadContacts = useCallback(async () => {
     setLoading(true);
@@ -15,11 +17,11 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
       const res = await apiFetch('/api/admin/contacts?limit=50', { token });
       setContacts(Array.isArray(res?.data) ? res.data : []);
     } catch (err) {
-      onNotify(err.message || 'Failed to load messages', 'error');
+      onNotifyRef.current(err.message || 'Failed to load messages', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token, onNotify]);
+  }, [token]);
 
   const loadUsers = useCallback(async () => {
     if (!isAdmin) return;
@@ -30,11 +32,11 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
       const res = await apiFetch(`/api/admin/users?${params.toString()}`, { token });
       setUsers(Array.isArray(res?.data) ? res.data : []);
     } catch (err) {
-      onNotify(err.message || 'Failed to load users', 'error');
+      onNotifyRef.current(err.message || 'Failed to load users', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token, isAdmin, userSearch, onNotify]);
+  }, [token, isAdmin, userSearch]);
 
   useEffect(() => {
     if (subTab === 'contacts') loadContacts();

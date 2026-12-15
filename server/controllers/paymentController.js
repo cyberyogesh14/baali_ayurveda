@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Cart = require('../models/Cart');
 const User = require('../models/User');
@@ -592,7 +593,7 @@ exports.createGuestRazorpayOrder = async (req, res, next) => {
     const pendingOrderId = req.body.pendingOrderId;
     const pendingRazorpayOrderId = req.body.pendingRazorpayOrderId;
 
-    if (pendingOrderId) {
+    if (pendingOrderId && mongoose.isValidObjectId(pendingOrderId)) {
       const existing = await Order.findById(pendingOrderId);
       const ownerMatches =
         existing &&
@@ -744,9 +745,13 @@ exports.verifyGuestRazorpayPayment = async (req, res, next) => {
       throw new ApiError(400, 'Incomplete payment verification details');
     }
 
-    const order = internalOrderId
-      ? await Order.findById(internalOrderId)
-      : await Order.findOne({ razorpayOrderId });
+    let order =
+      internalOrderId && mongoose.isValidObjectId(internalOrderId)
+        ? await Order.findById(internalOrderId)
+        : null;
+    if (!order) {
+      order = await Order.findOne({ razorpayOrderId });
+    }
 
     if (!order) {
       throw new ApiError(404, 'Order not found');

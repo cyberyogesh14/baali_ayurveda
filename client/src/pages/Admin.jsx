@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -38,12 +38,12 @@ export default function Admin() {
   const [categories, setCategories] = useState([]);
   const [quickInvoiceOrderId, setQuickInvoiceOrderId] = useState('');
 
-  const notify = useCallback(
-    (msg, type = 'success') => {
-      showToast(msg, type);
-    },
-    [showToast]
-  );
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+
+  const notify = useCallback((msg, type = 'success') => {
+    showToastRef.current(msg, type);
+  }, []);
 
   const loadDashboard = useCallback(async () => {
     if (!token || !isAdminOrStaff) return;

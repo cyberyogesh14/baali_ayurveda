@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { useAuth } from './AuthContext';
 
@@ -53,6 +53,8 @@ export function CartProvider({ children }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   useEffect(() => {
     localStorage.setItem(CART_KEY, JSON.stringify(items));
@@ -92,13 +94,16 @@ export function CartProvider({ children }) {
     };
   }, [isAuthenticated, token]);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     clearTimeout(toastTimer.current);
     setToast({ message, type, key: Date.now() });
     toastTimer.current = setTimeout(() => setToast(null), 2600);
-  };
+  }, []);
 
-  const addItem = (product, qty = 1) => {
+  const openCart = useCallback(() => setIsCartOpen(true), []);
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
+
+  const addItem = useCallback((product, qty = 1) => {
     const productId = product.productId || (product._id ? String(product._id) : null);
     setItems((prev) => {
       const existing = prev.find((item) => item.id === product.id);
@@ -120,18 +125,18 @@ export function CartProvider({ children }) {
     }
 
     showToast(`${product.nameHi || product.name} कार्ट में जोड़ा गया`);
-  };
+  }, [isAuthenticated, token, showToast]);
 
-  const removeItem = (id) => {
-    const target = items.find((item) => item.id === id);
+  const removeItem = useCallback((id) => {
+    const target = itemsRef.current.find((item) => item.id === id);
     setItems((prev) => prev.filter((item) => item.id !== id));
     if (isAuthenticated && token && target?.productId) {
       apiFetch(`/api/cart/${target.productId}`, { method: 'DELETE', token }).catch(() => {});
     }
-  };
+  }, [isAuthenticated, token]);
 
-  const updateQty = (id, qty) => {
-    const target = items.find((item) => item.id === id);
+  const updateQty = useCallback((id, qty) => {
+    const target = itemsRef.current.find((item) => item.id === id);
     const max = target?.stock ?? 99;
     const clamped = Math.min(Math.max(qty, 0), max);
 
@@ -155,14 +160,14 @@ export function CartProvider({ children }) {
         }).catch(() => {});
       }
     }
-  };
+  }, [isAuthenticated, token]);
 
-  const clearCart = () => {
+  const clearCart = useCallback(() => {
     setItems([]);
     if (isAuthenticated && token) {
       apiFetch('/api/cart', { method: 'DELETE', token }).catch(() => {});
     }
-  };
+  }, [isAuthenticated, token]);
 
   const freeShippingThreshold = Number(settings.freeDeliveryThreshold) || 499;
   const configuredDeliveryFee = Number(settings.deliveryFee) || 0;
@@ -188,25 +193,46 @@ export function CartProvider({ children }) {
     subtotal === 0 || grossSubtotal >= freeShippingThreshold ? 0 : configuredDeliveryFee;
   const total = subtotal + shipping;
 
-  const value = {
-    items,
-    totalItems,
-    subtotal,
-    savings,
-    shipping,
-    deliveryFee: configuredDeliveryFee,
-    total,
-    freeShippingThreshold,
-    isCartOpen,
-    openCart: () => setIsCartOpen(true),
-    closeCart: () => setIsCartOpen(false),
-    addItem,
-    removeItem,
-    updateQty,
-    clearCart,
-    toast,
-    showToast,
-  };
+  const value = useMemo(
+    () => ({
+      items,
+      totalItems,
+      subtotal,
+      savings,
+      shipping,
+      deliveryFee: configuredDeliveryFee,
+      total,
+      freeShippingThreshold,
+      isCartOpen,
+      openCart,
+      closeCart,
+      addItem,
+      removeItem,
+      updateQty,
+      clearCart,
+      toast,
+      showToast,
+    }),
+    [
+      items,
+      totalItems,
+      subtotal,
+      savings,
+      shipping,
+      configuredDeliveryFee,
+      total,
+      freeShippingThreshold,
+      isCartOpen,
+      openCart,
+      closeCart,
+      addItem,
+      removeItem,
+      updateQty,
+      clearCart,
+      toast,
+      showToast,
+    ]
+  );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

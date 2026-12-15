@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Edit3,
@@ -21,6 +21,8 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [busyId, setBusyId] = useState('');
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -33,11 +35,11 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
       const res = await apiFetch(`/api/admin/products?${params.toString()}`, { token });
       setProducts(Array.isArray(res?.data) ? res.data : []);
     } catch (err) {
-      onNotify(err.message || 'Failed to load products', 'error');
+      onNotifyRef.current(err.message || 'Failed to load products', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token, search, categoryFilter, statusFilter, onNotify]);
+  }, [token, search, categoryFilter, statusFilter]);
 
   useEffect(() => {
     const timer = setTimeout(fetchProducts, 200);

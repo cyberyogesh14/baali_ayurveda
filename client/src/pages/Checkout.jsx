@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -62,6 +62,17 @@ export default function Checkout() {
   const [submitError, setSubmitError] = useState('');
   const pendingOrderRef = useRef(null);
 
+  useEffect(() => {
+    if (!user) return;
+    setForm((prev) => ({
+      ...prev,
+      email: prev.email || user.email || '',
+      firstName: prev.firstName || user.name?.split(' ')[0] || '',
+      lastName: prev.lastName || user.name?.split(' ').slice(1).join(' ') || '',
+      phone: prev.phone || user.phone || '',
+    }));
+  }, [user]);
+
   const updateField = (event) => {
     const { name, value } = event.target;
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -122,7 +133,7 @@ export default function Checkout() {
             pincode: form.pincode.trim(),
           },
           items: items.map((item) => ({
-            productId: item.productId || undefined,
+            productId: item.productId || (item._id ? String(item._id) : undefined),
             slug: item.slug ?? item.id,
             qty: item.qty,
           })),

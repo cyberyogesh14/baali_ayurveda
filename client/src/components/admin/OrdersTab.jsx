@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Printer, Search } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatPrice } from '../../data/products';
@@ -40,6 +40,9 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
     }
   });
 
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
@@ -50,11 +53,11 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
       const res = await apiFetch(`/api/admin/orders?${params.toString()}`, { token });
       setOrders(Array.isArray(res?.data) ? res.data : []);
     } catch (err) {
-      onNotify(err.message || 'Failed to load orders', 'error');
+      onNotifyRef.current(err.message || 'Failed to load orders', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token, statusFilter, search, onNotify]);
+  }, [token, statusFilter, search]);
 
   useEffect(() => {
     const timer = setTimeout(fetchOrders, 200);

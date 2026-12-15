@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 
@@ -16,6 +16,8 @@ export default function SettingsTab({ token, onNotify }) {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
 
   useEffect(() => {
     let cancelled = false;
@@ -36,7 +38,7 @@ export default function SettingsTab({ token, onNotify }) {
         });
       })
       .catch((err) => {
-        if (!cancelled) onNotify(err.message || 'Failed to load settings', 'error');
+        if (!cancelled) onNotifyRef.current(err.message || 'Failed to load settings', 'error');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -44,7 +46,7 @@ export default function SettingsTab({ token, onNotify }) {
     return () => {
       cancelled = true;
     };
-  }, [onNotify]);
+  }, []);
 
   const handleChange = (event) => {
     const { name, value } = event.target;

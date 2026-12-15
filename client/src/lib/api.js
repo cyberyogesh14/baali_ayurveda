@@ -46,9 +46,14 @@ export async function apiFetch(path, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const message = data.message || data.error || `Request failed (${response.status})`;
+    const defaultMessage =
+      response.status === 429
+        ? 'Too many requests. Please wait a moment and try again.'
+        : `Request failed (${response.status})`;
+    const message = data.message || data.error || defaultMessage;
     const err = new Error(message);
     err.status = response.status;
+    err.retryAfter = response.headers.get('Retry-After') || null;
     err.data = data;
     throw err;
   }

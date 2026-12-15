@@ -37,7 +37,11 @@ const contactRoutes = require('./routes/contactRoutes');
 const app = express();
 
 // Trust first proxy hop (Nginx/Vercel/Render) so req.ip and rate limiters see real client IPs
-app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));
+const trustProxyRaw = process.env.TRUST_PROXY;
+app.set(
+  'trust proxy',
+  trustProxyRaw !== undefined && trustProxyRaw !== '' ? Number(trustProxyRaw) : 1
+);
 
 // Security headers
 app.use(

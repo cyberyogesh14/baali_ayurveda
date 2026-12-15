@@ -312,6 +312,18 @@ const validate = () => {
     );
   }
 
+  const cloudinaryVars = [
+    ['CLOUDINARY_CLOUD_NAME', (process.env.CLOUDINARY_CLOUD_NAME || '').trim()],
+    ['CLOUDINARY_API_KEY', (process.env.CLOUDINARY_API_KEY || '').trim()],
+    ['CLOUDINARY_API_SECRET', (process.env.CLOUDINARY_API_SECRET || '').trim()],
+  ];
+  const missingCloudinary = cloudinaryVars.filter(([, val]) => !val).map(([key]) => key);
+  if (missingCloudinary.length > 0) {
+    warnings.push(
+      `Cloudinary credentials incomplete (missing: ${missingCloudinary.join(', ')}). Product/category image uploads will fail until set.`
+    );
+  }
+
   return { problems, warnings };
 };
 

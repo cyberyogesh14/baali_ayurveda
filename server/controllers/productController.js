@@ -9,7 +9,7 @@ const { sanitizeSeoFields } = require('../utils/seoText');
 const { escapeRegex } = require('../utils/safeRegex');
 const slugify = require('../utils/slugify');
 const ApiError = require('../services/ApiError');
-const { cloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
+const { cloudinary, isCloudinaryConfigured, uploadBufferToCloudinary } = require('../config/cloudinary');
 
 const ALLOWED_CONDITIONS = new Set(['new', 'used_like_new', 'used_good', 'used_fair', 'refurbished']);
 const ALLOWED_EMISSION_STANDARDS = new Set(['BS4', 'BS6', '']);
@@ -291,62 +291,32 @@ const parseBodyImageList = (rawImages, rawImage, rawGallery) => {
 
 const uploadFilesToCloudinary = async (files) => {
   if (!Array.isArray(files) || files.length === 0) return [];
-  const { configureCloudinary } = require('../config/cloudinary');
-  if (!isCloudinaryConfigured()) {
-    throw new ApiError(
-      503,
-      'Cloudinary is not configured on the server. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.'
-    );
-  }
-  if (!cloudinary.config().cloud_name) {
-    configureCloudinary();
+
+  const settled = await Promise.allSettled(
+    files.map((file) => {
+      if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
+        return Promise.reject(
+          new ApiError(400, `Uploaded file "${file?.originalname || 'image'}" is empty.`)
+        );
+      }
+      return uploadBufferToCloudinary(file.buffer, {
+        folder: 'baali/products',
+        transformation: [{ width: 800, height: 800, crop: 'limit' }],
+      });
+    })
+  );
+
+  const succeeded = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  const failed = settled.find((r) => r.status === 'rejected');
+
+  if (failed) {
+    if (succeeded.length > 0) {
+      await destroyCloudinaryIds(succeeded.map((img) => img.publicId));
+    }
+    throw failed.reason;
   }
 
-  try {
-    const uploaded = await Promise.all(
-      files.map((file) => {
-        if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
-          throw new ApiError(400, `Uploaded file "${file?.originalname || 'image'}" is empty.`);
-        }
-        return new Promise((resolve, reject) => {
-          const stream = cloudinary.uploader.upload_stream(
-            {
-              folder: 'baali/products',
-              transformation: [{ width: 800, height: 800, crop: 'limit' }],
-            },
-            (error, result) => {
-              if (error) return reject(error);
-              if (!result || !result.secure_url) {
-                return reject(new Error('Cloudinary returned an empty upload response'));
-              }
-              resolve(result);
-            }
-          );
-          stream.on('error', reject);
-          stream.end(file.buffer);
-        });
-      })
-    );
-    return uploaded.map((result) => ({
-      url: result.secure_url,
-      publicId: result.public_id,
-    }));
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    const httpCode = Number(error?.http_code || error?.error?.http_code || error?.statusCode || 0);
-    const reason = error?.message || error?.error?.message || 'Cloudinary upload failed';
-    console.error(`[cloudinary] product upload failed (http=${httpCode || 'n/a'}): ${reason}`);
-    if (httpCode === 401 || httpCode === 403) {
-      throw new ApiError(
-        503,
-        'Image upload service credentials are invalid on the server. Please verify Cloudinary settings.'
-      );
-    }
-    if (httpCode === 400) {
-      throw new ApiError(400, `Invalid image upload: ${reason}`);
-    }
-    throw new ApiError(502, 'Image upload failed. Please try again or paste an image URL.');
-  }
+  return succeeded;
 };
 
 const destroyCloudinaryIds = async (publicIds) => {

@@ -18,6 +18,7 @@ const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { buildLogger, workerTag } = require('./middleware/requestLogger');
 const healthController = require('./controllers/healthController');
 const redisClient = require('./config/redis');
+const ApiError = require('./services/ApiError');
 
 const paymentRoutes = require('./routes/paymentRoutes');
 const authRoutes = require('./routes/authRoutes');
@@ -46,29 +47,44 @@ app.use(
 );
 
 // CORS: return exactly one matching origin per request.
-const allowedOrigins = (
-  process.env.CLIENT_URL ||
-  'http://localhost:5173'
-)
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+const PRODUCTION_ORIGINS = [
+  'https://baaliayurveda.digital',
+  'https://www.baaliayurveda.digital',
+  'https://baaliayurveda.com',
+  'https://www.baaliayurveda.com',
+];
+
+const VERCEL_PREVIEW_PATTERNS = [
+  /^https:\/\/baaliayurveda(?:-[a-z0-9-]+)?\.vercel\.app$/i,
+  /^https:\/\/[a-z0-9-]+-cyber-yogesh-s-projects\.vercel\.app$/i,
+];
+
+const allowedOrigins = Array.from(
+  new Set([
+    ...PRODUCTION_ORIGINS,
+    ...(process.env.CLIENT_URL || 'http://localhost:5173')
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+  ])
+);
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+  if (allowedOrigins.includes(normalizedOrigin)) return true;
+  return VERCEL_PREVIEW_PATTERNS.some((pattern) => pattern.test(normalizedOrigin));
+};
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin) {
-        return callback(null, true);
-      }
-
-      const normalizedOrigin = origin.trim().replace(/\/+$/, '');
-
-      if (allowedOrigins.includes(normalizedOrigin)) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
 
       console.warn(`[CORS] Blocked origin: ${origin}`);
-      return callback(new Error('Origin not allowed by CORS'));
+      return callback(new ApiError(403, 'Origin not allowed by CORS'));
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -230,10 +246,19 @@ process.on('uncaughtException', (error) => {
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error(
-    `[${workerTag()}] unhandledRejection: ${reason && reason.stack ? reason.stack : reason
-    }`
-  );
+  let formatted;
+  if (reason && reason.stack) {
+    formatted = reason.stack;
+  } else if (reason && typeof reason === 'object') {
+    try {
+      formatted = JSON.stringify(reason, null, 2);
+    } catch {
+      formatted = String(reason);
+    }
+  } else {
+    formatted = String(reason);
+  }
+  console.error(`[${workerTag()}] unhandledRejection: ${formatted}`);
 });
 
 startServer();

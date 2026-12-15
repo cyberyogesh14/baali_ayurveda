@@ -541,6 +541,101 @@ const main = async () => {
     }
   });
 
+  await check('Cloudinary HTTP 403 upload error returns 503 cleanly without unhandledRejection', async () => {
+    const https = require('https');
+    const { PassThrough, EventEmitter } = require('stream');
+    const { cloudinary } = require(path.join(SERVER_ROOT, 'config/cloudinary'));
+
+    const savedCloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const savedApiKey = process.env.CLOUDINARY_API_KEY;
+    const savedApiSecret = process.env.CLOUDINARY_API_SECRET;
+    process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+    process.env.CLOUDINARY_API_KEY = '1234567890';
+    process.env.CLOUDINARY_API_SECRET = 'test-secret';
+    cloudinary.config({
+      cloud_name: 'test-cloud',
+      api_key: '1234567890',
+      api_secret: 'test-secret',
+    });
+
+    let unhandledTriggered = false;
+    const onUnhandled = () => {
+      unhandledTriggered = true;
+    };
+    process.on('unhandledRejection', onUnhandled);
+
+    const origHttpsRequest = https.request;
+    https.request = (_opts, cb) => {
+      const reqStream = new PassThrough();
+      reqStream.setTimeout = () => {};
+      reqStream.abort = () => {};
+      reqStream.on('finish', () => {
+        const res = new EventEmitter();
+        res.statusCode = 403;
+        cb(res);
+        process.nextTick(() => res.emit('end'));
+      });
+      return reqStream;
+    };
+
+    try {
+      const fd403 = new FormData();
+      fd403.append('name', 'Cloudinary 403 Test');
+      fd403.append('category', String(oralCat._id));
+      fd403.append('price', '100');
+      fd403.append('mrp', '120');
+      fd403.append('images', new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' }), 'test.png');
+
+      const res = await fetch(`${BASE}/api/products`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: fd403,
+      });
+      const json = await res.json();
+      await new Promise((r) => setTimeout(r, 30));
+
+      assertEqual(res.status, 503, `403 from Cloudinary maps to 503: ${JSON.stringify(json)}`);
+      assert(json.message.includes('HTTP 403'), 'descriptive 403 error message returned');
+      assertEqual(unhandledTriggered, false, 'no unhandledRejection fired by cloudinary upload_stream');
+    } finally {
+      https.request = origHttpsRequest;
+      process.removeListener('unhandledRejection', onUnhandled);
+      if (savedCloudName !== undefined) process.env.CLOUDINARY_CLOUD_NAME = savedCloudName;
+      else delete process.env.CLOUDINARY_CLOUD_NAME;
+      if (savedApiKey !== undefined) process.env.CLOUDINARY_API_KEY = savedApiKey;
+      else delete process.env.CLOUDINARY_API_KEY;
+      if (savedApiSecret !== undefined) process.env.CLOUDINARY_API_SECRET = savedApiSecret;
+      else delete process.env.CLOUDINARY_API_SECRET;
+    }
+  });
+
+  await check('CORS allows production domains and Vercel preview deployments, blocks unknown origins', async () => {
+    const previewRes = await fetch(`${BASE}/health`, {
+      headers: { Origin: 'https://baaliayurveda-64q2atpxn-cyber-yogesh-s-projects.vercel.app' },
+    });
+    assertEqual(previewRes.status, 200, 'vercel preview origin allowed');
+    assertEqual(
+      previewRes.headers.get('access-control-allow-origin'),
+      'https://baaliayurveda-64q2atpxn-cyber-yogesh-s-projects.vercel.app',
+      'echoes preview origin'
+    );
+
+    const prodRes = await fetch(`${BASE}/health`, {
+      headers: { Origin: 'https://baaliayurveda.digital' },
+    });
+    assertEqual(prodRes.status, 200, 'production origin allowed');
+    assertEqual(
+      prodRes.headers.get('access-control-allow-origin'),
+      'https://baaliayurveda.digital',
+      'echoes production origin'
+    );
+
+    const blockedRes = await fetch(`${BASE}/health`, {
+      headers: { Origin: 'https://evil-attacker.example' },
+    });
+    assertEqual(blockedRes.status, 403, 'unknown origin rejected with 403');
+  });
+
   await check('admin settings update and auto-prepared thermal invoice endpoint work', async () => {
     const settingsRes = await api('PUT', '/api/admin/settings', {
       token: adminToken,

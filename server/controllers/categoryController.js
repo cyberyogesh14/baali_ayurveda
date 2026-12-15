@@ -4,48 +4,13 @@ const { sanitizeSeoFields } = require('../utils/seoText');
 const cache = require('../utils/simpleCache');
 const { CATEGORIES_KEY } = require('../utils/catalogueCache');
 
-const { cloudinary, configureCloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
-const ApiError = require('../services/ApiError');
+const { uploadBufferToCloudinary } = require('../config/cloudinary');
 
-const uploadCategoryImage = async (fileBuffer) => {
-  if (!isCloudinaryConfigured()) {
-    throw new ApiError(503, 'Cloudinary is not configured on the server.');
-  }
-  if (!cloudinary.config().cloud_name) {
-    configureCloudinary();
-  }
-  try {
-    const result = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'baali/categories',
-          transformation: [{ width: 400, height: 400, crop: 'limit' }],
-        },
-        (error, res) => {
-          if (error) return reject(error);
-          if (!res || !res.secure_url) {
-            return reject(new Error('Cloudinary returned an empty upload response'));
-          }
-          resolve(res);
-        }
-      );
-      stream.on('error', reject);
-      stream.end(fileBuffer);
-    });
-    return { url: result.secure_url, publicId: result.public_id };
-  } catch (error) {
-    const httpCode = Number(error?.http_code || error?.statusCode || 0);
-    const reason = error?.message || error?.error?.message || 'Cloudinary upload failed';
-    console.error(`[cloudinary] category upload failed (http=${httpCode || 'n/a'}): ${reason}`);
-    if (httpCode === 401 || httpCode === 403) {
-      throw new ApiError(503, 'Image upload service credentials are invalid on the server.');
-    }
-    if (httpCode === 400) {
-      throw new ApiError(400, `Invalid image upload: ${reason}`);
-    }
-    throw new ApiError(502, 'Category image upload failed. Please try again.');
-  }
-};
+const uploadCategoryImage = (fileBuffer) =>
+  uploadBufferToCloudinary(fileBuffer, {
+    folder: 'baali/categories',
+    transformation: [{ width: 400, height: 400, crop: 'limit' }],
+  });
 
 exports.getCategories = async (req, res, next) => {
   try {

@@ -80,11 +80,11 @@ productSchema.index({ isActive: 1, featured: 1, createdAt: -1 });
 productSchema.index({ condition: 1, createdAt: -1 });
 productSchema.index({ category: 1, isActive: 1, createdAt: -1 });
 
+const fallbackSlug = () => `product-${Date.now().toString(36)}`;
+
 productSchema.pre('save', function (next) {
-  if (this.isModified('name') && !this.slug) {
-    this.slug = slugify(this.name);
-  } else if (this.isModified('name') && !this.isModified('slug')) {
-    this.slug = slugify(this.name);
+  if (!this.slug || (this.isModified('name') && !this.isModified('slug'))) {
+    this.slug = slugify(this.name || '') || fallbackSlug();
   }
 
   if (!this.image && Array.isArray(this.images) && this.images.length > 0 && this.images[0].url) {
@@ -107,14 +107,18 @@ productSchema.pre('save', function (next) {
 
 productSchema.pre('findOneAndUpdate', function (next) {
   const update = this.getUpdate();
-  if (update.name && !update.slug) {
-    update.slug = slugify(update.name);
+  const target = update?.$set || update;
+  if (target && target.name && !target.slug) {
+    const generated = slugify(target.name);
+    if (generated) {
+      target.slug = generated;
+    }
   }
-  if (update.price !== undefined && update.mrp !== undefined) {
-    if (update.mrp > 0 && update.price < update.mrp) {
-      update.discount = Math.round(((update.mrp - update.price) / update.mrp) * 100);
+  if (target && target.price !== undefined && target.mrp !== undefined) {
+    if (target.mrp > 0 && target.price < target.mrp) {
+      target.discount = Math.round(((target.mrp - target.price) / target.mrp) * 100);
     } else {
-      update.discount = 0;
+      target.discount = 0;
     }
   }
   next();

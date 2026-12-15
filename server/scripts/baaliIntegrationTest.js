@@ -444,6 +444,103 @@ const main = async () => {
     assertEqual(permDel.status, 200, 'permanent delete');
   });
 
+  await check('POST /api/products handles FormData, string arrays, aliases, duplicate SKU, and missing Cloudinary gracefully', async () => {
+    const savedCloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const savedApiKey = process.env.CLOUDINARY_API_KEY;
+    const savedApiSecret = process.env.CLOUDINARY_API_SECRET;
+    delete process.env.CLOUDINARY_CLOUD_NAME;
+    delete process.env.CLOUDINARY_API_KEY;
+    delete process.env.CLOUDINARY_API_SECRET;
+
+    try {
+      // 1. Multipart FormData without images and without Cloudinary configured
+      const fd = new FormData();
+      fd.append('name', 'हर्बल चूर्ण');
+      fd.append('category', String(oralCat._id));
+      fd.append('sellingPrice', '220');
+      fd.append('mrp', '260');
+      fd.append('stockQuantity', '15');
+      fd.append('keyBenefits', 'Aids digestion\nBoosts immunity');
+      fd.append('ingredients', 'Triphala, Ginger, Black Salt');
+      fd.append('isFeatured', 'true');
+
+      const formRes = await fetch(`${BASE}/api/products`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: fd,
+      });
+      const formJson = await formRes.json();
+      assertEqual(formRes.status, 201, `multipart without images: ${JSON.stringify(formJson)}`);
+      assertEqual(formJson.data.price, 220, 'sellingPrice alias mapped');
+      assertEqual(formJson.data.stock, 15, 'stockQuantity alias mapped');
+      assertEqual(formJson.data.featured, true, 'isFeatured alias mapped');
+      assertEqual(formJson.data.benefits.length, 2, 'newline keyBenefits parsed');
+      assertEqual(formJson.data.ingredients.length, 3, 'comma ingredients parsed');
+      assert(Boolean(formJson.data.slug), 'non-empty fallback slug for non-ASCII name');
+
+      // 2. Duplicate SKU returns 400 instead of 500
+      const dupSku = await api('POST', '/api/products', {
+        token: adminToken,
+        body: {
+          name: 'Another Dantmanjan',
+          category: oralCat._id,
+          price: 300,
+          mrp: 350,
+          sku: 'BA-ORAL-001',
+        },
+      });
+      assertEqual(dupSku.status, 400, `duplicate SKU returns 400: ${dupSku.text}`);
+      assert(dupSku.body.message.includes('BA-ORAL-001'), 'duplicate SKU message mentions SKU');
+
+      // 3. Invalid enum or negative stock returns 400 instead of 500
+      const badStock = await api('POST', '/api/products', {
+        token: adminToken,
+        body: {
+          name: 'Negative Stock Item',
+          category: oralCat._id,
+          price: 100,
+          mrp: 120,
+          stock: -5,
+        },
+      });
+      assertEqual(badStock.status, 400, `negative stock returns 400: ${badStock.text}`);
+
+      const badCondition = await api('POST', '/api/products', {
+        token: adminToken,
+        body: {
+          name: 'Bad Enum Item',
+          category: oralCat._id,
+          price: 100,
+          mrp: 120,
+          condition: 'broken_enum',
+        },
+      });
+      assertEqual(badCondition.status, 400, `invalid condition returns 400: ${badCondition.text}`);
+
+      // 4. Image upload when Cloudinary is missing returns 503 instead of 500
+      const fdWithFile = new FormData();
+      fdWithFile.append('name', 'Photo Product');
+      fdWithFile.append('category', String(oralCat._id));
+      fdWithFile.append('price', '100');
+      fdWithFile.append('mrp', '120');
+      fdWithFile.append('images', new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' }), 'test.png');
+
+      const uploadRes = await fetch(`${BASE}/api/products`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: fdWithFile,
+      });
+      assertEqual(uploadRes.status, 503, `missing cloudinary returns 503 (got ${uploadRes.status})`);
+
+      // Cleanup created product
+      await api('DELETE', `/api/admin/products/${formJson.data._id}/permanent`, { token: adminToken });
+    } finally {
+      if (savedCloudName !== undefined) process.env.CLOUDINARY_CLOUD_NAME = savedCloudName;
+      if (savedApiKey !== undefined) process.env.CLOUDINARY_API_KEY = savedApiKey;
+      if (savedApiSecret !== undefined) process.env.CLOUDINARY_API_SECRET = savedApiSecret;
+    }
+  });
+
   await check('admin settings update and auto-prepared thermal invoice endpoint work', async () => {
     const settingsRes = await api('PUT', '/api/admin/settings', {
       token: adminToken,

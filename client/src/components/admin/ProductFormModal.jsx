@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { ImagePlus, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_EXT_RE = /\.(jpe?g|jfif|png|gif|webp|avif)$/i;
+const ALLOWED_IMAGE_MIME_RE = /^image\/(jpe?g|pjpeg|png|gif|webp|avif)$/i;
+
 const splitListInput = (text) =>
   String(text || '')
     .split(/[\n,]+/)
@@ -119,17 +123,37 @@ export default function ProductFormModal({
       return;
     }
 
-    const accepted = picked.slice(0, remainingSlots).map((file) => ({
+    const validFiles = [];
+    const rejectedMessages = [];
+    for (const file of picked) {
+      if (file.size > MAX_IMAGE_BYTES) {
+        rejectedMessages.push(`"${file.name}" exceeds 5 MB.`);
+        continue;
+      }
+      const validExt = ALLOWED_IMAGE_EXT_RE.test(file.name || '');
+      const validMime = !file.type || ALLOWED_IMAGE_MIME_RE.test(file.type);
+      if (!validExt || !validMime) {
+        rejectedMessages.push(`"${file.name}" is not a supported image (jpg, png, webp, avif, gif).`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    const accepted = validFiles.slice(0, remainingSlots).map((file) => ({
       file,
       previewUrl: URL.createObjectURL(file),
     }));
 
-    if (picked.length > remainingSlots) {
+    if (rejectedMessages.length > 0) {
+      setError(rejectedMessages[0]);
+    } else if (validFiles.length > remainingSlots) {
       setError(`Only ${remainingSlots} more image(s) can be added (max 5).`);
     } else {
       setError('');
     }
-    setNewFiles((prev) => [...prev, ...accepted]);
+    if (accepted.length > 0) {
+      setNewFiles((prev) => [...prev, ...accepted]);
+    }
   };
 
   const removeExistingImage = (index) => {
@@ -196,11 +220,17 @@ export default function ProductFormModal({
       body.append('isActive', String(form.isActive));
     }
 
+    const pendingUrl = form.imageUrl.trim();
+    const finalExistingImages =
+      pendingUrl && existingImages.length + newFiles.length < 5
+        ? [...existingImages, { url: pendingUrl, publicId: '' }]
+        : existingImages;
+
     if (isEdit) {
-      body.append('existingImages', JSON.stringify(existingImages));
-    } else if (existingImages.length > 0) {
-      body.append('image', existingImages[0].url);
-      body.append('gallery', JSON.stringify(existingImages.map((img) => img.url)));
+      body.append('existingImages', JSON.stringify(finalExistingImages));
+    } else if (finalExistingImages.length > 0) {
+      body.append('image', finalExistingImages[0].url);
+      body.append('gallery', JSON.stringify(finalExistingImages.map((img) => img.url)));
     }
 
     newFiles.forEach((item) => {

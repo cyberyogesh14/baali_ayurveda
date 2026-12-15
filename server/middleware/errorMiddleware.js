@@ -2,7 +2,7 @@ const errorHandler = (err, req, res, _next) => {
   let error = { ...err };
   error.message = err.message;
 
-  console.error(err.message || err.error?.message || err);
+  console.error(err.stack || err.message || err.error?.message || err);
 
   if (err.name === 'CastError') {
     return res.status(400).json({
@@ -11,8 +11,9 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
-  if (err.code === 11000) {
-    const field = Object.keys(err.keyValue)[0];
+  if (err.code === 11000 || err.cause?.code === 11000) {
+    const keyValue = err.keyValue || err.cause?.keyValue || {};
+    const field = Object.keys(keyValue)[0] || 'field';
     return res.status(409).json({
       success: false,
       message: `Duplicate value for ${field}`,
@@ -20,10 +21,10 @@ const errorHandler = (err, req, res, _next) => {
   }
 
   if (err.name === 'ValidationError') {
-    const messages = Object.values(err.errors).map((e) => e.message);
+    const messages = Object.values(err.errors || {}).map((e) => e.message);
     return res.status(422).json({
       success: false,
-      message: messages.join(', '),
+      message: messages.join(', ') || 'Validation failed',
     });
   }
 

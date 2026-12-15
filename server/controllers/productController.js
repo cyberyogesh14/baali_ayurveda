@@ -6,9 +6,13 @@ const cache = require('../utils/simpleCache');
 const { buildProductSearchFilter } = require('../utils/productSearch');
 const { invalidateCatalogueCache, CATALOGUE_TOTAL_KEY } = require('../utils/catalogueCache');
 const { sanitizeSeoFields } = require('../utils/seoText');
+const { escapeRegex } = require('../utils/safeRegex');
 const slugify = require('../utils/slugify');
 const ApiError = require('../services/ApiError');
 const { cloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
+
+const ALLOWED_CONDITIONS = new Set(['new', 'used_like_new', 'used_good', 'used_fair', 'refurbished']);
+const ALLOWED_EMISSION_STANDARDS = new Set(['BS4', 'BS6', '']);
 
 const PUBLIC_FILTER_KEYS = [
   'category',
@@ -209,21 +213,84 @@ const parseStringArray = (value) => {
   if (!value) return [];
   if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
   if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-      if (Array.isArray(parsed)) return parsed.map((v) => String(v).trim()).filter(Boolean);
-    } catch {
-      return value
-        .split(',')
-        .map((v) => v.trim())
-        .filter(Boolean);
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed.map((v) => String(v).trim()).filter(Boolean);
+      } catch {
+        // fall through to delimiter split
+      }
     }
+    return trimmed
+      .split(/[\n,]+/)
+      .map((v) => v.trim())
+      .filter(Boolean);
   }
   return [];
 };
 
+const parseBooleanField = (value, defaultValue = false) => {
+  if (value === undefined || value === null || value === '') return defaultValue;
+  if (typeof value === 'boolean') return value;
+  const normalized = String(value).trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1') return true;
+  if (normalized === 'false' || normalized === '0') return false;
+  return defaultValue;
+};
+
+const parseBodyImageList = (rawImages, rawImage, rawGallery) => {
+  const entries = [];
+  const pushEntry = (url, publicId = '') => {
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl) return;
+    if (!entries.some((item) => item.url === cleanUrl)) {
+      entries.push({ url: cleanUrl, publicId: String(publicId || '').trim() });
+    }
+  };
+
+  let parsedImages = rawImages;
+  if (typeof rawImages === 'string') {
+    const trimmed = rawImages.trim();
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        parsedImages = JSON.parse(trimmed);
+      } catch {
+        parsedImages = trimmed.split(/[\n,]+/);
+      }
+    } else if (trimmed) {
+      parsedImages = trimmed.split(/[\n,]+/);
+    } else {
+      parsedImages = [];
+    }
+  }
+
+  if (Array.isArray(parsedImages)) {
+    for (const item of parsedImages) {
+      if (typeof item === 'string') {
+        pushEntry(item);
+      } else if (item && typeof item === 'object' && item.url) {
+        pushEntry(item.url, item.publicId);
+      }
+    }
+  } else if (parsedImages && typeof parsedImages === 'object' && parsedImages.url) {
+    pushEntry(parsedImages.url, parsedImages.publicId);
+  }
+
+  if (rawImage) {
+    pushEntry(rawImage);
+  }
+
+  for (const galleryUrl of parseStringArray(rawGallery)) {
+    pushEntry(galleryUrl);
+  }
+
+  return entries;
+};
+
 const uploadFilesToCloudinary = async (files) => {
-  if (!files || files.length === 0) return [];
+  if (!Array.isArray(files) || files.length === 0) return [];
   const { configureCloudinary } = require('../config/cloudinary');
   if (!isCloudinaryConfigured()) {
     throw new ApiError(
@@ -237,33 +304,36 @@ const uploadFilesToCloudinary = async (files) => {
 
   try {
     const uploaded = await Promise.all(
-      files.map(
-        (file) =>
-          new Promise((resolve, reject) => {
-            const stream = cloudinary.uploader.upload_stream(
-              {
-                folder: 'baali/products',
-                transformation: [{ width: 800, height: 800, crop: 'limit' }],
-              },
-              (error, result) => {
-                if (error) return reject(error);
-                if (!result || !result.secure_url) {
-                  return reject(new Error('Cloudinary returned an empty upload response'));
-                }
-                resolve(result);
+      files.map((file) => {
+        if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
+          throw new ApiError(400, `Uploaded file "${file?.originalname || 'image'}" is empty.`);
+        }
+        return new Promise((resolve, reject) => {
+          const stream = cloudinary.uploader.upload_stream(
+            {
+              folder: 'baali/products',
+              transformation: [{ width: 800, height: 800, crop: 'limit' }],
+            },
+            (error, result) => {
+              if (error) return reject(error);
+              if (!result || !result.secure_url) {
+                return reject(new Error('Cloudinary returned an empty upload response'));
               }
-            );
-            stream.on('error', reject);
-            stream.end(file.buffer);
-          })
-      )
+              resolve(result);
+            }
+          );
+          stream.on('error', reject);
+          stream.end(file.buffer);
+        });
+      })
     );
     return uploaded.map((result) => ({
       url: result.secure_url,
       publicId: result.public_id,
     }));
   } catch (error) {
-    const httpCode = Number(error?.http_code || error?.statusCode || 0);
+    if (error instanceof ApiError) throw error;
+    const httpCode = Number(error?.http_code || error?.error?.http_code || error?.statusCode || 0);
     const reason = error?.message || error?.error?.message || 'Cloudinary upload failed';
     console.error(`[cloudinary] product upload failed (http=${httpCode || 'n/a'}): ${reason}`);
     if (httpCode === 401 || httpCode === 403) {
@@ -290,22 +360,91 @@ const destroyCloudinaryIds = async (publicIds) => {
 const resolveCategoryObjectId = async (rawCategory) => {
   if (!rawCategory) return null;
   const str = String(rawCategory).trim();
+  if (!str) return null;
   if (mongoose.isValidObjectId(str)) return str;
-  const cat = await Category.findOne({ slug: str }).select('_id').lean();
-  return cat ? String(cat._id) : null;
+  const bySlug = await Category.findOne({ slug: str }).select('_id').lean();
+  if (bySlug) return String(bySlug._id);
+  const byName = await Category.findOne({
+    name: new RegExp(`^${escapeRegex(str)}$`, 'i'),
+  })
+    .select('_id')
+    .lean();
+  return byName ? String(byName._id) : null;
 };
 
 const buildUniqueSlug = async (baseName, excludeProductId = null) => {
   const base = slugify(baseName || '') || `product-${Date.now().toString(36)}`;
-  const query = { slug: base };
-  if (excludeProductId) query._id = { $ne: excludeProductId };
-  const existing = await Product.findOne(query).select('_id').lean();
-  if (!existing) return base;
-  return `${base}-${Date.now().toString(36).slice(-4)}`;
+  const exists = async (candidate) => {
+    const query = { slug: candidate };
+    if (excludeProductId) query._id = { $ne: excludeProductId };
+    return Product.exists(query);
+  };
+
+  if (!(await exists(base))) return base;
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const suffix = `${Date.now().toString(36).slice(-4)}${attempt > 0 ? attempt : ''}`;
+    const candidate = `${base}-${suffix}`;
+    if (!(await exists(candidate))) return candidate;
+  }
+  return `${base}-${Math.random().toString(36).slice(2, 8)}`;
+};
+
+const handleProductWriteError = (error, req, res, next, contextLabel) => {
+  const fileSummary = Array.isArray(req.files)
+    ? req.files.map((f) => ({
+        fieldname: f.fieldname,
+        originalname: f.originalname,
+        mimetype: f.mimetype,
+        size: f.size,
+      }))
+    : [];
+
+  console.error(`[${contextLabel}] error:`, error?.stack || error);
+  console.error(`[${contextLabel}] req.body:`, JSON.stringify(req.body || {}));
+  if (fileSummary.length > 0) {
+    console.error(`[${contextLabel}] req.files:`, JSON.stringify(fileSummary));
+  }
+
+  if (error?.statusCode) {
+    return res.status(error.statusCode).json({
+      success: false,
+      message: error.message,
+    });
+  }
+
+  if (error?.name === 'ValidationError') {
+    const messages = Object.values(error.errors || {}).map((e) => e.message);
+    return res.status(400).json({
+      success: false,
+      message: messages.join(', ') || 'Product validation failed',
+    });
+  }
+
+  if (error?.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      message: `Invalid value for ${error.path || 'field'}`,
+    });
+  }
+
+  if (error?.code === 11000 || error?.cause?.code === 11000) {
+    const keyValue = error.keyValue || error.cause?.keyValue || {};
+    const field = Object.keys(keyValue)[0] || 'field';
+    const val = keyValue[field];
+    return res.status(400).json({
+      success: false,
+      message: `Duplicate value for ${field}${val !== undefined ? `: "${val}"` : ''}. Please use a unique ${field}.`,
+    });
+  }
+
+  return next(error);
 };
 
 exports.createProduct = async (req, res, next) => {
+  let uploadedImages = [];
   try {
+    const body = req.body || {};
     const {
       name,
       nameHi,
@@ -313,6 +452,7 @@ exports.createProduct = async (req, res, next) => {
       short,
       description,
       benefits,
+      keyBenefits,
       ingredients,
       usage,
       badge,
@@ -325,21 +465,40 @@ exports.createProduct = async (req, res, next) => {
       condition,
       emissionStandard,
       price,
+      sellingPrice,
       mrp,
       stock,
+      stockQuantity,
       sku,
       featured,
+      isFeatured,
       isActive,
       specifications,
       image,
       gallery,
+      images: bodyImagesRaw,
       seoTitle,
       seoDescription,
-    } = req.body;
+    } = body;
 
     const seoFields = sanitizeSeoFields({ seoTitle, seoDescription });
 
-    if (!name || price === undefined || mrp === undefined || !category) {
+    const trimmedName = String(name || '').trim();
+    const rawPrice = price !== undefined ? price : sellingPrice;
+    const rawStock = stock !== undefined ? stock : stockQuantity;
+    const rawBenefits = benefits !== undefined ? benefits : keyBenefits;
+    const rawFeatured = featured !== undefined ? featured : isFeatured;
+
+    if (
+      !trimmedName ||
+      rawPrice === undefined ||
+      rawPrice === null ||
+      rawPrice === '' ||
+      mrp === undefined ||
+      mrp === null ||
+      mrp === '' ||
+      !category
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Name, price, mrp and category are required',
@@ -354,64 +513,111 @@ exports.createProduct = async (req, res, next) => {
       });
     }
 
-    const numPrice = Number(price);
+    const numPrice = Number(rawPrice);
     const numMrp = Number(mrp);
-    if (Number.isNaN(numPrice) || Number.isNaN(numMrp) || numPrice < 0 || numMrp < 0) {
+    if (!Number.isFinite(numPrice) || !Number.isFinite(numMrp) || numPrice < 0 || numMrp < 0) {
       return res.status(400).json({
         success: false,
         message: 'Price and MRP must be valid non-negative numbers',
       });
     }
 
-    const images = await uploadFilesToCloudinary(req.files);
-    if (images.length === 0 && image) {
-      images.push({ url: String(image).trim(), publicId: '' });
+    const numStock =
+      rawStock === undefined || rawStock === null || rawStock === '' ? 0 : Number(rawStock);
+    if (!Number.isFinite(numStock) || numStock < 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Stock must be a valid non-negative number',
+      });
+    }
+
+    const resolvedCondition = condition ? String(condition).trim() : 'new';
+    if (!ALLOWED_CONDITIONS.has(resolvedCondition)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid condition. Allowed values: ${[...ALLOWED_CONDITIONS].join(', ')}`,
+      });
+    }
+
+    const resolvedEmission = emissionStandard ? String(emissionStandard).trim() : '';
+    if (!ALLOWED_EMISSION_STANDARDS.has(resolvedEmission)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid emissionStandard. Allowed values: BS4, BS6, or empty',
+      });
+    }
+
+    const trimmedSku = sku ? String(sku).trim() : '';
+    if (trimmedSku) {
+      const existingSku = await Product.exists({ sku: trimmedSku });
+      if (existingSku) {
+        return res.status(400).json({
+          success: false,
+          message: `A product with SKU "${trimmedSku}" already exists. Please use a unique SKU.`,
+        });
+      }
+    }
+
+    uploadedImages = await uploadFilesToCloudinary(req.files);
+    const externalImages = parseBodyImageList(bodyImagesRaw, image, gallery);
+    const combinedImages = [...uploadedImages];
+    for (const ext of externalImages) {
+      if (!combinedImages.some((img) => img.url === ext.url)) {
+        combinedImages.push(ext);
+      }
     }
 
     let parsedSpecs = {};
     if (specifications) {
       try {
-        parsedSpecs =
+        const rawSpecs =
           typeof specifications === 'string'
             ? JSON.parse(specifications)
             : specifications;
+        if (rawSpecs && typeof rawSpecs === 'object' && !Array.isArray(rawSpecs)) {
+          for (const [k, v] of Object.entries(rawSpecs)) {
+            if (v !== undefined && v !== null) {
+              parsedSpecs[String(k)] = String(v);
+            }
+          }
+        }
       } catch {
         parsedSpecs = {};
       }
     }
 
-    const finalSku = (sku && String(sku).trim()) || `BA-${Date.now().toString(36).toUpperCase()}`;
-    const finalSlug = await buildUniqueSlug(slug || name);
-    const parsedGallery = parseStringArray(gallery);
-    const primaryImage = (image && String(image).trim()) || (images[0] ? images[0].url : '');
+    const finalSku = trimmedSku || `BA-${Date.now().toString(36).toUpperCase()}`;
+    const finalSlug = await buildUniqueSlug(slug || trimmedName);
+    const galleryUrls = combinedImages.map((img) => img.url).filter(Boolean);
+    const primaryImage = (image && String(image).trim()) || galleryUrls[0] || '';
 
     const product = await Product.create({
-      name: String(name).trim(),
+      name: trimmedName,
       nameHi: nameHi ? String(nameHi).trim() : '',
       slug: finalSlug,
       sku: finalSku,
-      short: short || '',
-      description: description || '',
-      benefits: parseStringArray(benefits),
+      short: short ? String(short).trim() : '',
+      description: description ? String(description) : '',
+      benefits: parseStringArray(rawBenefits),
       ingredients: parseStringArray(ingredients),
-      usage: usage || '',
-      badge: badge || '',
-      brand: brand || 'Baali Ayurveda',
+      usage: usage ? String(usage) : '',
+      badge: badge ? String(badge).trim() : '',
+      brand: brand ? String(brand).trim() : 'Baali Ayurveda',
       category: resolvedCategoryId,
-      carBrand: carBrand || '',
-      carModel: carModel || '',
-      compatibleYears: compatibleYears || '',
-      partNumber: partNumber || '',
-      condition: condition || 'new',
-      emissionStandard: emissionStandard || '',
+      carBrand: carBrand ? String(carBrand).trim() : '',
+      carModel: carModel ? String(carModel).trim() : '',
+      compatibleYears: compatibleYears ? String(compatibleYears).trim() : '',
+      partNumber: partNumber ? String(partNumber).trim() : '',
+      condition: resolvedCondition,
+      emissionStandard: resolvedEmission,
       price: numPrice,
       mrp: numMrp,
-      stock: Number(stock) || 0,
+      stock: numStock,
       image: primaryImage,
-      gallery: parsedGallery.length ? parsedGallery : images.map((img) => img.url).filter(Boolean),
-      images,
-      featured: featured === 'true' || featured === true,
-      isActive: isActive === undefined ? true : isActive === 'true' || isActive === true,
+      gallery: galleryUrls,
+      images: combinedImages,
+      featured: parseBooleanField(rawFeatured, false),
+      isActive: parseBooleanField(isActive, true),
       specifications: parsedSpecs,
       ...seoFields,
     });
@@ -424,13 +630,10 @@ exports.createProduct = async (req, res, next) => {
       data: product,
     });
   } catch (error) {
-    if (error.statusCode) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: error.message,
-      });
+    if (uploadedImages.length > 0) {
+      await destroyCloudinaryIds(uploadedImages.map((img) => img.publicId));
     }
-    next(error);
+    return handleProductWriteError(error, req, res, next, 'createProduct');
   }
 };
 
@@ -474,6 +677,7 @@ const pickAllowed = (body, allowed) => {
 };
 
 exports.updateProduct = async (req, res, next) => {
+  let uploadedNewImages = [];
   try {
     let product = await Product.findById(req.params.id);
 
@@ -538,8 +742,8 @@ exports.updateProduct = async (req, res, next) => {
     }
 
     if (req.files && req.files.length > 0) {
-      const newImages = await uploadFilesToCloudinary(req.files);
-      updateData.images = [...baseImages, ...newImages];
+      uploadedNewImages = await uploadFilesToCloudinary(req.files);
+      updateData.images = [...baseImages, ...uploadedNewImages];
     } else if (req.body.existingImages !== undefined) {
       updateData.images = baseImages;
     }
@@ -604,13 +808,10 @@ exports.updateProduct = async (req, res, next) => {
       data: product,
     });
   } catch (error) {
-    if (error.statusCode) {
-      return res.status(error.statusCode).json({
-        success: false,
-        message: error.message,
-      });
+    if (uploadedNewImages.length > 0) {
+      await destroyCloudinaryIds(uploadedNewImages.map((img) => img.publicId));
     }
-    next(error);
+    return handleProductWriteError(error, req, res, next, 'updateProduct');
   }
 };
 

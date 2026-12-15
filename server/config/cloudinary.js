@@ -1,19 +1,19 @@
 const cloudinary = require('cloudinary').v2;
 
-const isCloudinaryConfigured = () =>
-  Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
-  );
+const getCloudinaryCredentials = () => ({
+  cloud_name: String(process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+  api_key: String(process.env.CLOUDINARY_API_KEY || '').trim(),
+  api_secret: String(process.env.CLOUDINARY_API_SECRET || '').trim(),
+});
+
+const isCloudinaryConfigured = () => {
+  const { cloud_name, api_key, api_secret } = getCloudinaryCredentials();
+  return Boolean(cloud_name && api_key && api_secret);
+};
 
 const configureCloudinary = () => {
   if (isCloudinaryConfigured()) {
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-    });
+    cloudinary.config(getCloudinaryCredentials());
     console.log('Cloudinary configured');
     return true;
   }

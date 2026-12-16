@@ -4,6 +4,7 @@ import { CheckCircle2, MapPin, PackageCheck, Truck } from 'lucide-react';
 import { formatPrice } from '../data/products';
 
 const paymentLabels = {
+  cod: 'Cash on Delivery',
   razorpay: 'Online Payment (Razorpay)',
   online: 'Online Payment (Razorpay)',
   upi: 'Online Payment (Razorpay - UPI)',

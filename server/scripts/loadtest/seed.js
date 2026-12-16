@@ -105,7 +105,7 @@ const PARTS = [
   'CV Joint', 'Wheel Bearing', 'Timing Belt', 'Ignition Coil', 'Fuel Pump', 'Alternator',
   'Bumper Cover', 'Tail Lamp', 'Bushing Kit', 'Drive Belt', 'Fuel Filter', 'Cabin Filter',
 ];
-const CONDITIONS = ['new', 'used', 'refurbished'];
+const CONDITIONS = ['new', 'used_like_new', 'used_good', 'used_fair', 'refurbished'];
 const STANDARDS = ['BS6', 'BS4'];
 const CITIES = [
   ['Mumbai', 'Maharashtra'], ['Delhi', 'Delhi'], ['Bengaluru', 'Karnataka'],
@@ -406,7 +406,7 @@ async function main() {
           quantity: qty,
           price,
           image: `https://example.invalid/img/products/${productMeta[pIdx].slug}-1.webp`,
-          autoDeactivated: false,
+          deactivatedByStockOut: false,
         });
         subtotal += qty * price;
       }
@@ -440,7 +440,7 @@ async function main() {
         // COD only. No Razorpay identifiers are seeded, so no payment provider is
         // involved at any point.
         paymentMethod: 'cod',
-        paymentStatus: orderStatus === 'delivered' ? 'paid' : 'pending',
+        paymentStatus: 'cod',
         orderStatus,
         stockReserved: true,
         stockRestored: orderStatus === 'cancelled',

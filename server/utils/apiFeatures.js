@@ -56,7 +56,9 @@ class APIFeatures {
         throw new ApiError(400, `Search term must be under ${MAX_SEARCH_LENGTH} characters`);
       }
 
-      this.query = this.query.find(buildProductSearchFilter(String(term).trim()));
+      const searchFilter = buildProductSearchFilter(String(term).trim());
+      this.searchFilter = searchFilter;
+      this.query = this.query.find(searchFilter);
     }
 
     return this;

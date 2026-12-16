@@ -29,13 +29,43 @@ const deliveryItems = [
   { icon: <ShieldCheck size={18} />, title: 'Secure payment', desc: '100% protected checkout' },
 ];
 
+const normalizeFetchedProduct = (product) => {
+  const imageUrls = Array.isArray(product.images)
+    ? product.images.map((img) => (typeof img === 'string' ? img : img?.url)).filter(Boolean)
+    : [];
+  const rawGallery = Array.isArray(product.gallery) && product.gallery.length ? product.gallery : imageUrls;
+  const primaryImage = product.image || rawGallery[0] || '';
+  const gallery = rawGallery.length ? rawGallery : [primaryImage].filter(Boolean);
+  const categorySlug =
+    typeof product.category === 'object' && product.category
+      ? product.category.slug || product.category._id
+      : product.category;
+
+  return {
+    ...product,
+    id: product.slug || String(product._id || product.id),
+    productId: product._id ? String(product._id) : null,
+    category: categorySlug || 'wellness',
+    categoryName:
+      typeof product.category === 'object' && product.category ? product.category.name : '',
+    image: primaryImage,
+    gallery,
+    reviews: product.numReviews ?? product.reviews ?? 0,
+    benefits: Array.isArray(product.benefits) ? product.benefits : [],
+    ingredients: Array.isArray(product.ingredients) ? product.ingredients : [],
+  };
+};
+
 export default function ProductDetails() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { addItem, showToast } = useCart();
   const { isAuthenticated, token } = useAuth();
   const { getProductBySlug, getRelatedProducts } = useProducts();
-  const product = getProductBySlug(slug);
+  const contextProduct = getProductBySlug(slug);
+  const [fetchedProduct, setFetchedProduct] = useState(null);
+  const [loadingFallback, setLoadingFallback] = useState(false);
+  const product = contextProduct || (fetchedProduct?.slug === slug ? fetchedProduct : null);
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
   const [activeTab, setActiveTab] = useState('Description');
@@ -45,7 +75,53 @@ export default function ProductDetails() {
     setQty(1);
     setActiveImage(0);
     setActiveTab('Description');
+    setWishlisted(false);
+    setFetchedProduct(null);
   }, [slug]);
+
+  useEffect(() => {
+    if (contextProduct || !slug) {
+      setLoadingFallback(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingFallback(true);
+    apiFetch(`/api/products/slug/${encodeURIComponent(slug)}`)
+      .then((res) => {
+        if (!cancelled && res?.data) {
+          setFetchedProduct(normalizeFetchedProduct(res.data));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingFallback(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [contextProduct, slug]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !token || !product?.productId) {
+      setWishlisted(false);
+      return;
+    }
+    let cancelled = false;
+    apiFetch('/api/wishlist', { token })
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setWishlisted(
+          list.some(
+            (entry) => String(entry.product?._id || entry.product) === String(product.productId)
+          )
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, token, product?.productId]);
 
   const handleToggleWishlist = async () => {
     if (!isAuthenticated || !token) {
@@ -67,6 +143,14 @@ export default function ProductDetails() {
       showToast(error.message, 'error');
     }
   };
+
+  if (loadingFallback && !product) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center text-gray-500 text-sm">
+        Loading product...
+      </div>
+    );
+  }
 
   if (!product) {
     return (

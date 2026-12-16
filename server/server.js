@@ -14,6 +14,8 @@ const { configureCloudinary } = require('./config/cloudinary');
 const { configureMail } = require('./config/mail');
 const { configureRazorpay } = require('./config/razorpay');
 const errorHandler = require('./middleware/errorMiddleware');
+const protect = require('./middleware/authMiddleware');
+const requireRole = require('./middleware/roleMiddleware');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { buildLogger, workerTag } = require('./middleware/requestLogger');
 const healthController = require('./controllers/healthController');
@@ -117,7 +119,13 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // Health and monitoring endpoints
 app.get(['/api/health', '/health'], healthController.health);
 app.get(['/api/ready', '/ready'], healthController.ready);
-app.get(['/api/diagnostics', '/diagnostics'], healthController.diagnostics);
+app.get(
+  ['/api/diagnostics', '/diagnostics'],
+  apiLimiter,
+  protect,
+  requireRole('admin'),
+  healthController.diagnostics
+);
 
 // Rate limiting
 app.use('/api', apiLimiter);

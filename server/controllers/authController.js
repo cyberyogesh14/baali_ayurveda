@@ -18,6 +18,20 @@ const crypto = require('crypto');
 const { validatePassword } = require('../utils/passwordPolicy');
 const ApiError = require('../services/ApiError');
 const googleAuthService = require('../services/googleAuthService');
+const { primaryClientUrl } = require('../config/env');
+const { escapeHtml } = require('../templates/shared');
+const { normaliseAddress, validateAddress } = require('../services/pricingService');
+
+const ADDRESS_FIELDS = [
+  'fullName',
+  'phone',
+  'addressLine1',
+  'addressLine2',
+  'city',
+  'state',
+  'pincode',
+  'country',
+];
 
 const afterOtpEmailSent = (user, otp, sent) => {
   if (!sent && !getTransporter() && process.env.NODE_ENV !== 'production') {
@@ -417,7 +431,7 @@ exports.googleAuth = async (req, res, next) => {
 
     let user = await User.findOne({
       $or: [{ googleId: profile.googleId }, { email: profile.email }],
-    }).select('+googleId');
+    }).select('+googleId +password');
 
     let isNewUser = false;
 
@@ -446,6 +460,8 @@ exports.googleAuth = async (req, res, next) => {
       if (!user.emailVerified) {
         user.emailVerified = true;
         user.emailVerifiedAt = user.emailVerifiedAt || new Date();
+        user.password = undefined;
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
         user.otpHash = undefined;
         user.otpExpiresAt = undefined;
         user.otpAttempts = 0;
@@ -565,25 +581,30 @@ exports.updateProfile = async (req, res, next) => {
     const updateData = {};
 
     if (name) updateData.name = name;
-    if (email) {
-      const existing = await User.findOne({
-        email: email.toLowerCase(),
-        _id: { $ne: req.user._id },
-      });
-      if (existing) {
-        return res.status(409).json({
+    if (email !== undefined) {
+      const normalizedEmail = String(email).trim().toLowerCase();
+      if (normalizedEmail && normalizedEmail !== req.user.email) {
+        return res.status(400).json({
           success: false,
-          message: 'Email already in use',
+          message: 'Email cannot be changed directly from profile update',
         });
       }
-      updateData.email = email.toLowerCase();
     }
     if (phone !== undefined) updateData.phone = phone;
 
     const user = await User.findByIdAndUpdate(req.user._id, updateData, {
       new: true,
       runValidators: true,
-    });
+    })
+      .select(USER_PUBLIC_FIELDS)
+      .lean();
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
 
     res.json({
       success: true,
@@ -656,16 +677,16 @@ exports.forgotPassword = async (req, res, next) => {
     user.resetPasswordExpire = Date.now() + 30 * 60 * 1000;
     await user.save({ validateBeforeSave: false });
 
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+    const resetUrl = `${primaryClientUrl()}/reset-password/${resetToken}`;
 
     await sendEmail({
       to: user.email,
       subject: 'Baali Ayurveda - Password Reset',
       html: `
         <h2>Password Reset Request</h2>
-        <p>Hi ${user.name},</p>
+        <p>Hi ${escapeHtml(user.name)},</p>
         <p>Click the link below to reset your password. This link expires in 30 minutes.</p>
-        <a href="${resetUrl}">Reset Password</a>
+        <a href="${escapeHtml(resetUrl)}">Reset Password</a>
         <p>If you did not request this, please ignore this email.</p>
         <br>
         <p>Thanks,<br>Baali Ayurveda Team</p>
@@ -747,6 +768,12 @@ exports.addAddress = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
 
     if (wantDefault) {
       user.addresses.forEach((addr) => {
@@ -798,6 +825,13 @@ exports.getAddresses = async (req, res, next) => {
 exports.updateAddress = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
     const address = user.addresses.id(req.params.id);
 
     if (!address) {
@@ -807,13 +841,37 @@ exports.updateAddress = async (req, res, next) => {
       });
     }
 
-    if (req.body.isDefault) {
+    const merged = {};
+    for (const field of ADDRESS_FIELDS) {
+      merged[field] =
+        req.body[field] !== undefined ? req.body[field] : address[field];
+    }
+    const normalised = normaliseAddress(merged);
+    try {
+      validateAddress(normalised);
+    } catch (err) {
+      if (err.statusCode) {
+        return res.status(err.statusCode).json({
+          success: false,
+          message: err.message,
+        });
+      }
+      throw err;
+    }
+
+    if (req.body.isDefault === true) {
       user.addresses.forEach((addr) => {
         addr.isDefault = false;
       });
+      address.isDefault = true;
+    } else if (req.body.isDefault === false) {
+      address.isDefault = false;
     }
 
-    Object.assign(address, req.body);
+    for (const field of ADDRESS_FIELDS) {
+      address[field] = normalised[field];
+    }
+
     await user.save();
 
     res.json({
@@ -829,6 +887,13 @@ exports.updateAddress = async (req, res, next) => {
 exports.deleteAddress = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
     const address = user.addresses.id(req.params.id);
 
     if (!address) {

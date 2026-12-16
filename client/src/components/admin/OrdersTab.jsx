@@ -3,6 +3,7 @@ import { Printer, Search } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatPrice } from '../../data/products';
 import ThermalInvoiceModal from './ThermalInvoiceModal';
+import PaginationBar from './PaginationBar';
 
 const ORDER_STATUSES = [
   'pending',
@@ -29,6 +30,8 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0, limit: 20 });
   const [updatingId, setUpdatingId] = useState('');
   const [invoiceOrderId, setInvoiceOrderId] = useState('');
   const [autoPrintTrigger, setAutoPrintTrigger] = useState(false);
@@ -46,18 +49,20 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: '50' });
+      const params = new URLSearchParams({ page: String(page), limit: '20' });
       if (statusFilter !== 'all') params.set('status', statusFilter);
       if (search.trim()) params.set('search', search.trim());
 
       const res = await apiFetch(`/api/admin/orders?${params.toString()}`, { token });
-      setOrders(Array.isArray(res?.data) ? res.data : []);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setOrders(list);
+      setPagination(res?.pagination || { page, pages: 1, total: list.length, limit: 20 });
     } catch (err) {
       onNotifyRef.current(err.message || 'Failed to load orders', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token, statusFilter, search]);
+  }, [token, page, statusFilter, search]);
 
   useEffect(() => {
     const timer = setTimeout(fetchOrders, 200);
@@ -115,7 +120,10 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search Order #, Invoice #, Customer, Phone..."
               className="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
             />
@@ -123,7 +131,10 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full sm:w-auto px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
           >
             <option value="all">All Order Statuses</option>
@@ -253,6 +264,7 @@ export default function OrdersTab({ token, onNotify, onOrdersMutated }) {
             </table>
           </div>
         )}
+        <PaginationBar pagination={pagination} onPageChange={setPage} />
       </div>
 
       <ThermalInvoiceModal

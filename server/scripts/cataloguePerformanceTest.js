@@ -262,7 +262,10 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}${JSON.
 
   // A second day's counter must not reuse today's sequence.
   const Counter = require('../models/Counter');
-  const dayKey = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const dayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
   eq((await Counter.findById(dayKey)) !== null, true, 'the daily counter document is persisted');
   eq((await Counter.countDocuments({})), 1, 'exactly one counter document exists for the day');
 
@@ -359,7 +362,8 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}${JSON.
     'recentOrders is NOT stale-cached: a brand new order appears immediately'
   );
   ok(
-    dashAfterWrite.body.data.totalOrders < freshOrder.orderNumber ? false : true,
+    typeof dashAfterWrite.body.data.totalOrders === 'number' &&
+      dashAfterWrite.body.data.totalOrders <= (await Order.countDocuments({})),
     'totalOrders still reflects the aggregate cache without erroring'
   );
   ok(

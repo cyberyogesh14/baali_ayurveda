@@ -13,7 +13,9 @@ export default function CartDrawer() {
     updateQty,
     removeItem,
     subtotal,
+    grossSubtotal,
     shipping,
+    gstAmount,
     total,
     totalItems,
     freeShippingThreshold,
@@ -34,7 +36,7 @@ export default function CartDrawer() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [closeCart]);
 
-  const remainingForFreeShipping = Math.max(freeShippingThreshold - subtotal, 0);
+  const remainingForFreeShipping = Math.max(freeShippingThreshold - grossSubtotal, 0);
 
   return (
     <AnimatePresence>
@@ -166,6 +168,12 @@ export default function CartDrawer() {
                     <span>Shipping</span>
                     <span>{shipping === 0 ? 'Free' : formatPrice(shipping)}</span>
                   </div>
+                  {gstAmount > 0 && (
+                    <div className="flex justify-between text-sm text-gray-600">
+                      <span>GST</span>
+                      <span>{formatPrice(gstAmount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-base font-bold text-gray-900 pt-1">
                     <span>Total</span>
                     <span>{formatPrice(total)}</span>

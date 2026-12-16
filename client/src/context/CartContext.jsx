@@ -5,7 +5,13 @@ import { useAuth } from './AuthContext';
 const CartContext = createContext(null);
 
 const CART_KEY = 'baali-cart-v1';
-const DEFAULT_SETTINGS = { freeDeliveryThreshold: 499, deliveryFee: 49 };
+const DEFAULT_SETTINGS = { freeDeliveryThreshold: 499, deliveryFee: 49, gstPercentage: 0 };
+
+const parseFinite = (val, fallback) => {
+  if (val === undefined || val === null || val === '') return fallback;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : fallback;
+};
 
 const readCart = () => {
   try {
@@ -55,6 +61,7 @@ export function CartProvider({ children }) {
   const toastTimer = useRef(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const prevTokenRef = useRef(token);
 
   useEffect(() => {
     localStorage.setItem(CART_KEY, JSON.stringify(items));
@@ -68,8 +75,9 @@ export function CartProvider({ children }) {
       .then((res) => {
         if (cancelled || !res?.data) return;
         setSettings({
-          freeDeliveryThreshold: Number(res.data.freeDeliveryThreshold) || 499,
+          freeDeliveryThreshold: parseFinite(res.data.freeDeliveryThreshold, 499),
           deliveryFee: Number(res.data.deliveryFee) || 0,
+          gstPercentage: parseFinite(res.data.gstPercentage, 0),
         });
       })
       .catch(() => {});
@@ -79,16 +87,52 @@ export function CartProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated || !token) return;
+    const prevToken = prevTokenRef.current;
+    prevTokenRef.current = token;
+
+    if (!isAuthenticated || !token) {
+      if (prevToken && !token) {
+        setItems([]);
+        try {
+          localStorage.removeItem(CART_KEY);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return;
+    }
+
+    const justLoggedIn = !prevToken && Boolean(token);
+    const guestItems = justLoggedIn
+      ? itemsRef.current.filter((item) => item.productId && item.qty > 0)
+      : [];
+
     let cancelled = false;
-    apiFetch('/api/cart', { token })
-      .then((res) => {
+    (async () => {
+      try {
+        if (guestItems.length > 0) {
+          for (const guestItem of guestItems) {
+            if (cancelled) return;
+            await apiFetch('/api/cart', {
+              method: 'POST',
+              token,
+              body: JSON.stringify({
+                productId: guestItem.productId,
+                quantity: guestItem.qty,
+              }),
+            }).catch(() => {});
+          }
+        }
+        const res = await apiFetch('/api/cart', { token });
         if (cancelled || !res?.data?.items) return;
-        if (res.data.items.length > 0) {
+        if (res.data.items.length > 0 || guestItems.length > 0) {
           setItems(mapServerCartItems(res.data.items));
         }
-      })
-      .catch(() => {});
+      } catch {
+        // ignore transient sync error
+      }
+    })();
+
     return () => {
       cancelled = true;
     };
@@ -169,8 +213,9 @@ export function CartProvider({ children }) {
     }
   }, [isAuthenticated, token]);
 
-  const freeShippingThreshold = Number(settings.freeDeliveryThreshold) || 499;
+  const freeShippingThreshold = parseFinite(settings.freeDeliveryThreshold, 499);
   const configuredDeliveryFee = Number(settings.deliveryFee) || 0;
+  const gstPercentage = parseFinite(settings.gstPercentage, 0);
 
   const totalItems = useMemo(() => items.reduce((sum, item) => sum + item.qty, 0), [items]);
   const subtotal = useMemo(
@@ -191,16 +236,20 @@ export function CartProvider({ children }) {
   );
   const shipping =
     subtotal === 0 || grossSubtotal >= freeShippingThreshold ? 0 : configuredDeliveryFee;
-  const total = subtotal + shipping;
+  const gstAmount = Math.round(subtotal * gstPercentage) / 100;
+  const total = Math.round((subtotal + shipping + gstAmount + Number.EPSILON) * 100) / 100;
 
   const value = useMemo(
     () => ({
       items,
       totalItems,
       subtotal,
+      grossSubtotal,
       savings,
       shipping,
       deliveryFee: configuredDeliveryFee,
+      gstPercentage,
+      gstAmount,
       total,
       freeShippingThreshold,
       isCartOpen,
@@ -217,9 +266,12 @@ export function CartProvider({ children }) {
       items,
       totalItems,
       subtotal,
+      grossSubtotal,
       savings,
       shipping,
       configuredDeliveryFee,
+      gstPercentage,
+      gstAmount,
       total,
       freeShippingThreshold,
       isCartOpen,

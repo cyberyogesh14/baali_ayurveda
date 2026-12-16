@@ -172,6 +172,12 @@ exports.sendTest = async (req, res, next) => {
     });
 
     const admin = await User.findById(req.user._id);
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: 'Admin user not found',
+      });
+    }
     const sent = await emailService.sendTestEmail({
       to: admin.email,
       customerName: admin.name,

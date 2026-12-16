@@ -12,8 +12,11 @@ const errorHandler = (err, req, res, _next) => {
   }
 
   if (err.code === 11000 || err.cause?.code === 11000) {
-    const keyValue = err.keyValue || err.cause?.keyValue || {};
-    const field = Object.keys(keyValue)[0] || 'field';
+    const rawKeyValue = err.keyValue || err.cause?.keyValue;
+    const field =
+      rawKeyValue && typeof rawKeyValue === 'object'
+        ? Object.keys(rawKeyValue)[0] || 'field'
+        : 'field';
     return res.status(409).json({
       success: false,
       message: `Duplicate value for ${field}`,
@@ -69,7 +72,7 @@ const errorHandler = (err, req, res, _next) => {
 
   const statusCode = err.statusCode || err.http_code || 500;
   const message =
-    statusCode >= 500 && process.env.NODE_ENV === 'production'
+    statusCode >= 500 && !err.expose && process.env.NODE_ENV === 'production'
       ? 'Internal server error'
       : err.message || 'Request failed';
 

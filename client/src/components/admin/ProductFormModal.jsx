@@ -191,12 +191,21 @@ export default function ProductFormModal({
       setError('Please select a category.');
       return;
     }
-    if (form.price === '' || Number.isNaN(priceNum) || priceNum < 0) {
+    if (form.price === '' || !Number.isFinite(priceNum) || priceNum < 0) {
       setError('Please enter a valid selling price.');
       return;
     }
-    if (form.mrp === '' || Number.isNaN(mrpNum) || mrpNum < 0) {
+    if (form.mrp === '' || !Number.isFinite(mrpNum) || mrpNum < 0) {
       setError('Please enter a valid MRP.');
+      return;
+    }
+    if (priceNum > mrpNum) {
+      setError('Selling price cannot exceed MRP.');
+      return;
+    }
+    const stockNum = Number(form.stock);
+    if (form.stock === '' || !Number.isInteger(stockNum) || stockNum < 0) {
+      setError('Stock quantity must be a whole number (0 or greater).');
       return;
     }
 
@@ -206,7 +215,7 @@ export default function ProductFormModal({
     body.append('category', form.category);
     body.append('price', String(priceNum));
     body.append('mrp', String(mrpNum));
-    body.append('stock', String(Math.max(0, Number(form.stock) || 0)));
+    body.append('stock', String(stockNum));
     if (form.sku.trim()) body.append('sku', form.sku.trim());
     body.append('badge', form.badge.trim());
     body.append('short', form.short.trim());
@@ -465,6 +474,7 @@ export default function ProductFormModal({
                 name="stock"
                 type="number"
                 min="0"
+                step="1"
                 value={form.stock}
                 onChange={handleChange}
                 className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:border-[#a7c957]"

@@ -1,4 +1,4 @@
-const { escapeHtml, styles, layout, CLIENT_URL } = require('./shared');
+const { escapeHtml, styles, layout, primaryClientUrl } = require('./shared');
 
 const orderStatusEmail = ({ customerName, orderNumber, status, message }) => {
   const body = `
@@ -10,7 +10,7 @@ const orderStatusEmail = ({ customerName, orderNumber, status, message }) => {
       <p style="margin:0;"><strong>Status:</strong> ${escapeHtml(status.replace(/_/g, ' ').toUpperCase())}</p>
     </div>
     <p style="margin:24px 0;">
-      <a href="${escapeHtml(CLIENT_URL)}/account" style="${styles.button}">View Order</a>
+      <a href="${escapeHtml(primaryClientUrl())}/account" style="${styles.button}">View Order</a>
     </p>
     <p style="${styles.p}">Thanks,<br />The Baali Ayurveda Team</p>
   `;

@@ -14,6 +14,7 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import OrderSuccess from './pages/OrderSuccess';
 import Account from './pages/Account';
+import ResetPassword from './pages/ResetPassword';
 import AboutUs from './pages/AboutUs';
 import OurIngredients from './pages/OurIngredients';
 import Contact from './pages/Contact';
@@ -46,6 +47,7 @@ export default function App() {
                 <Route path="/checkout" element={<Checkout />} />
                 <Route path="/order-success" element={<OrderSuccess />} />
                 <Route path="/account" element={<Account />} />
+                <Route path="/reset-password/:token" element={<ResetPassword />} />
                 <Route path="/about" element={<AboutUs />} />
                 <Route path="/ingredients" element={<OurIngredients />} />
                 <Route path="/contact" element={<Contact />} />

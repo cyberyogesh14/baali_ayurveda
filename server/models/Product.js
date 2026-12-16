@@ -107,16 +107,21 @@ productSchema.pre('save', function (next) {
 
 productSchema.pre('findOneAndUpdate', function (next) {
   const update = this.getUpdate();
-  const target = update?.$set || update;
-  if (target && target.name && !target.slug) {
-    const generated = slugify(target.name);
+  if (!update || typeof update !== 'object') return next();
+  const target = update.$set || update;
+  const name = target.name !== undefined ? target.name : update.name;
+  const slug = target.slug !== undefined ? target.slug : update.slug;
+  if (name && !slug) {
+    const generated = slugify(name);
     if (generated) {
       target.slug = generated;
     }
   }
-  if (target && target.price !== undefined && target.mrp !== undefined) {
-    if (target.mrp > 0 && target.price < target.mrp) {
-      target.discount = Math.round(((target.mrp - target.price) / target.mrp) * 100);
+  const price = target.price !== undefined ? target.price : update.price;
+  const mrp = target.mrp !== undefined ? target.mrp : update.mrp;
+  if (price !== undefined && mrp !== undefined) {
+    if (mrp > 0 && price < mrp) {
+      target.discount = Math.round(((mrp - price) / mrp) * 100);
     } else {
       target.discount = 0;
     }

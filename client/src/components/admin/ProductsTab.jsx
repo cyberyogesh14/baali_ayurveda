@@ -11,6 +11,7 @@ import {
 import { apiFetch } from '../../lib/api';
 import { formatPrice } from '../../data/products';
 import ProductFormModal from './ProductFormModal';
+import PaginationBar from './PaginationBar';
 
 export default function ProductsTab({ token, isAdmin, categories, onNotify, onCatalogueMutated }) {
   const [products, setProducts] = useState([]);
@@ -18,6 +19,8 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0, limit: 25 });
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [busyId, setBusyId] = useState('');
@@ -27,19 +30,21 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: '200' });
+      const params = new URLSearchParams({ page: String(page), limit: '25' });
       if (search.trim()) params.set('search', search.trim());
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
       if (statusFilter !== 'all') params.set('status', statusFilter);
 
       const res = await apiFetch(`/api/admin/products?${params.toString()}`, { token });
-      setProducts(Array.isArray(res?.data) ? res.data : []);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setProducts(list);
+      setPagination(res?.pagination || { page, pages: 1, total: list.length, limit: 25 });
     } catch (err) {
       onNotifyRef.current(err.message || 'Failed to load products', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token, search, categoryFilter, statusFilter]);
+  }, [token, page, search, categoryFilter, statusFilter]);
 
   useEffect(() => {
     const timer = setTimeout(fetchProducts, 200);
@@ -126,7 +131,10 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search name, Hindi name, SKU..."
               className="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
             />
@@ -134,7 +142,10 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
 
           <select
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full sm:w-auto px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
           >
             <option value="all">All Categories</option>
@@ -147,7 +158,10 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full sm:w-auto px-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
           >
             <option value="all">All Status</option>
@@ -311,6 +325,7 @@ export default function ProductsTab({ token, isAdmin, categories, onNotify, onCa
             </table>
           </div>
         )}
+        <PaginationBar pagination={pagination} onPageChange={setPage} />
       </div>
 
       <ProductFormModal

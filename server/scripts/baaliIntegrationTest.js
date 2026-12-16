@@ -794,11 +794,36 @@ const main = async () => {
     assertEqual(linkedGoogle.body.isNewUser, false, 'linked existing user');
     assertEqual(linkedGoogle.body.user.emailVerified, true, 'emailVerified marked true on link');
 
-    // Original password still works after Google linking
+    // Pre-hijacking prevention: linking an unverified local account clears its password
     const localPwLogin = await api('POST', '/api/auth/login', {
       body: { email: 'vikram@example.com', password: 'StrongPassword@123' },
     });
-    assertEqual(localPwLogin.status, 200, 'local password login still works after linking');
+    assertEqual(localPwLogin.status, 401, 'unverified pre-created password is cleared on Google linking');
+
+    // Verified local account keeps its password after Google linking
+    await User.create({
+      name: 'Verified Local',
+      email: 'verified.local@example.com',
+      password: 'StrongPassword@123',
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      termsAccepted: true,
+      termsAcceptedAt: new Date(),
+    });
+    const linkedVerifiedGoogle = await api('POST', '/api/auth/google', {
+      body: {
+        credential: signGoogleJwt({
+          sub: 'google-sub-3003',
+          email: 'verified.local@example.com',
+          name: 'Verified Local',
+        }),
+      },
+    });
+    assertEqual(linkedVerifiedGoogle.status, 200, 'verified local account links with Google');
+    const verifiedPwLogin = await api('POST', '/api/auth/login', {
+      body: { email: 'verified.local@example.com', password: 'StrongPassword@123' },
+    });
+    assertEqual(verifiedPwLogin.status, 200, 'verified local password login still works after linking');
 
     // Different googleId claiming the same email is rejected with 409
     const conflictGoogle = await api('POST', '/api/auth/google', {

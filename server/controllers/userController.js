@@ -2,6 +2,18 @@ const User = require('../models/User');
 const { USER_PUBLIC_FIELDS } = require('../models/User');
 const { validatePassword } = require('../utils/passwordPolicy');
 const { generateToken } = require('../utils/generateToken');
+const { normaliseAddress, validateAddress } = require('../services/pricingService');
+
+const ADDRESS_FIELDS = [
+  'fullName',
+  'phone',
+  'addressLine1',
+  'addressLine2',
+  'city',
+  'state',
+  'pincode',
+  'country',
+];
 
 exports.getProfile = async (req, res, next) => {
   try {
@@ -23,22 +35,14 @@ exports.updateProfile = async (req, res, next) => {
     const updateData = {};
 
     if (name) updateData.name = name;
-    if (email) {
-      // Existence check only, so just `_id` is fetched - see the equivalent check in
-      // `registerUser`.
-      const existing = await User.findOne({
-        email: email.toLowerCase(),
-        _id: { $ne: req.user._id },
-      })
-        .select('_id')
-        .lean();
-      if (existing) {
-        return res.status(409).json({
+    if (email !== undefined) {
+      const normalizedEmail = String(email).trim().toLowerCase();
+      if (normalizedEmail && normalizedEmail !== req.user.email) {
+        return res.status(400).json({
           success: false,
-          message: 'Email already in use',
+          message: 'Email cannot be changed directly from profile update',
         });
       }
-      updateData.email = email.toLowerCase();
     }
     if (phone !== undefined) updateData.phone = phone;
 
@@ -48,6 +52,13 @@ exports.updateProfile = async (req, res, next) => {
     })
       .select(USER_PUBLIC_FIELDS)
       .lean();
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
 
     res.json({
       success: true,
@@ -133,6 +144,12 @@ exports.addAddress = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
 
     if (isDefault) {
       user.addresses.forEach((addr) => {
@@ -167,6 +184,13 @@ exports.addAddress = async (req, res, next) => {
 exports.updateAddress = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
     const address = user.addresses.id(req.params.id);
 
     if (!address) {
@@ -176,13 +200,37 @@ exports.updateAddress = async (req, res, next) => {
       });
     }
 
-    if (req.body.isDefault) {
+    const merged = {};
+    for (const field of ADDRESS_FIELDS) {
+      merged[field] =
+        req.body[field] !== undefined ? req.body[field] : address[field];
+    }
+    const normalised = normaliseAddress(merged);
+    try {
+      validateAddress(normalised);
+    } catch (err) {
+      if (err.statusCode) {
+        return res.status(err.statusCode).json({
+          success: false,
+          message: err.message,
+        });
+      }
+      throw err;
+    }
+
+    if (req.body.isDefault === true) {
       user.addresses.forEach((addr) => {
         addr.isDefault = false;
       });
+      address.isDefault = true;
+    } else if (req.body.isDefault === false) {
+      address.isDefault = false;
     }
 
-    Object.assign(address, req.body);
+    for (const field of ADDRESS_FIELDS) {
+      address[field] = normalised[field];
+    }
+
     await user.save();
 
     res.json({
@@ -198,6 +246,13 @@ exports.updateAddress = async (req, res, next) => {
 exports.deleteAddress = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
     const address = user.addresses.id(req.params.id);
 
     if (!address) {

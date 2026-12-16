@@ -119,8 +119,10 @@ exports.getProducts = async (req, res, next) => {
       .lean();
 
     const dbFilter = features.dbFilter || {};
-    const totalFilter = { ...BASE_CATALOGUE_FILTER, ...dbFilter };
-    const isUnfilteredTotal = Object.keys(dbFilter).length === 0;
+    const searchFilter = features.searchFilter || {};
+    const totalFilter = { ...BASE_CATALOGUE_FILTER, ...searchFilter, ...dbFilter };
+    const isUnfilteredTotal =
+      Object.keys(dbFilter).length === 0 && Object.keys(searchFilter).length === 0;
 
     const totalPromise = isUnfilteredTotal
       ? Promise.resolve().then(async () => {
@@ -238,6 +240,18 @@ const parseBooleanField = (value, defaultValue = false) => {
   if (normalized === 'true' || normalized === '1') return true;
   if (normalized === 'false' || normalized === '0') return false;
   return defaultValue;
+};
+
+const isValidImageUrl = (rawUrl) => {
+  const val = String(rawUrl || '').trim();
+  if (!val) return false;
+  if (val.startsWith('/uploads/')) return true;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 };
 
 const parseBodyImageList = (rawImages, rawImage, rawGallery) => {
@@ -491,6 +505,12 @@ exports.createProduct = async (req, res, next) => {
         message: 'Price and MRP must be valid non-negative numbers',
       });
     }
+    if (numPrice > numMrp) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selling price cannot exceed MRP',
+      });
+    }
 
     const numStock =
       rawStock === undefined || rawStock === null || rawStock === '' ? 0 : Number(rawStock);
@@ -528,8 +548,23 @@ exports.createProduct = async (req, res, next) => {
       }
     }
 
-    uploadedImages = await uploadFilesToCloudinary(req.files);
     const externalImages = parseBodyImageList(bodyImagesRaw, image, gallery);
+    if (image && String(image).trim() && !isValidImageUrl(image)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid image URL. Must start with http:, https:, or /uploads/',
+      });
+    }
+    for (const ext of externalImages) {
+      if (!isValidImageUrl(ext.url)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid image URL in gallery. Must start with http:, https:, or /uploads/',
+        });
+      }
+    }
+
+    uploadedImages = await uploadFilesToCloudinary(req.files);
     const combinedImages = [...uploadedImages];
     for (const ext of externalImages) {
       if (!combinedImages.some((img) => img.url === ext.url)) {
@@ -697,8 +732,8 @@ exports.updateProduct = async (req, res, next) => {
           baseImages = parsedExisting
             .map((img) =>
               typeof img === 'string'
-                ? { url: img, publicId: '' }
-                : { url: String(img?.url || ''), publicId: String(img?.publicId || '') }
+                ? { url: img.trim(), publicId: '' }
+                : { url: String(img?.url || '').trim(), publicId: String(img?.publicId || '').trim() }
             )
             .filter((img) => img.url);
           const keptUrls = new Set(baseImages.map((img) => img.url));
@@ -711,17 +746,73 @@ exports.updateProduct = async (req, res, next) => {
       }
     }
 
+    if (updateData.image !== undefined && String(updateData.image).trim() && !isValidImageUrl(updateData.image)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid image URL. Must start with http:, https:, or /uploads/',
+      });
+    }
+    if (Array.isArray(updateData.gallery)) {
+      for (const galleryUrl of updateData.gallery) {
+        if (!isValidImageUrl(galleryUrl)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid image URL in gallery. Must start with http:, https:, or /uploads/',
+          });
+        }
+      }
+    }
+    if (req.body.existingImages !== undefined) {
+      for (const img of baseImages) {
+        if (!isValidImageUrl(img.url)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid image URL in existingImages. Must start with http:, https:, or /uploads/',
+          });
+        }
+      }
+    }
+    if (updateData.images !== undefined) {
+      const parsedBodyImages = parseBodyImageList(updateData.images);
+      for (const img of parsedBodyImages) {
+        if (!isValidImageUrl(img.url)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid image URL in images. Must start with http:, https:, or /uploads/',
+          });
+        }
+      }
+      updateData.images = parsedBodyImages;
+    }
+
     if (req.files && req.files.length > 0) {
       uploadedNewImages = await uploadFilesToCloudinary(req.files);
       updateData.images = [...baseImages, ...uploadedNewImages];
     } else if (req.body.existingImages !== undefined) {
       updateData.images = baseImages;
+    } else if (
+      updateData.images === undefined &&
+      (updateData.gallery !== undefined || updateData.image !== undefined)
+    ) {
+      const parsedGallery = parseBodyImageList(
+        undefined,
+        updateData.image,
+        updateData.gallery
+      );
+      updateData.images = parsedGallery;
     }
 
     if (updateData.images !== undefined) {
       const urls = updateData.images.map((img) => img.url).filter(Boolean);
-      if (updateData.image === undefined || req.body.existingImages !== undefined || (req.files && req.files.length > 0)) {
-        updateData.image = urls[0] || '';
+      if (
+        updateData.image === undefined ||
+        req.body.existingImages !== undefined ||
+        (req.files && req.files.length > 0) ||
+        updateData.gallery !== undefined
+      ) {
+        if (updateData.image === undefined || req.body.existingImages !== undefined || (req.files && req.files.length > 0)) {
+          updateData.image = urls[0] || '';
+        }
         updateData.gallery = urls;
       }
     }
@@ -745,6 +836,12 @@ exports.updateProduct = async (req, res, next) => {
           message: 'Price and MRP must be valid non-negative numbers',
         });
       }
+      if (effectivePrice > effectiveMrp) {
+        return res.status(400).json({
+          success: false,
+          message: 'Selling price cannot exceed MRP',
+        });
+      }
       updateData.discount =
         effectiveMrp > 0 && effectivePrice < effectiveMrp
           ? Math.round(((effectiveMrp - effectivePrice) / effectiveMrp) * 100)
@@ -757,7 +854,14 @@ exports.updateProduct = async (req, res, next) => {
     if (updateData.isActive !== undefined) {
       updateData.isActive = updateData.isActive === 'true' || updateData.isActive === true;
     }
-    if (updateData.name && updateData.name !== product.name && !req.body.slug) {
+    if (updateData.name !== undefined) {
+      updateData.name = String(updateData.name).trim();
+    }
+    if (
+      updateData.name &&
+      updateData.name !== product.name &&
+      (!req.body.slug || !String(req.body.slug).trim())
+    ) {
       updateData.slug = await buildUniqueSlug(updateData.name, product._id);
     }
 
@@ -812,7 +916,7 @@ exports.deleteProduct = async (req, res, next) => {
 
 exports.getFeaturedProducts = async (req, res, next) => {
   try {
-    const limit = Math.min(20, parseInt(req.query.limit, 10) || 8);
+    const limit = Math.max(1, Math.min(20, parseInt(req.query.limit, 10) || 8));
     const cacheKey = `featured:${limit}`;
     const cached = await cache.get(cacheKey);
     if (cached) {
@@ -838,7 +942,7 @@ exports.getFeaturedProducts = async (req, res, next) => {
 
 exports.getBestDeals = async (req, res, next) => {
   try {
-    const limit = Math.min(20, parseInt(req.query.limit, 10) || 10);
+    const limit = Math.max(1, Math.min(20, parseInt(req.query.limit, 10) || 10));
     const cacheKey = `bestdeals:${limit}`;
     const cached = await cache.get(cacheKey);
     if (cached) {
@@ -908,8 +1012,8 @@ exports.getProductsByCategory = async (req, res, next) => {
 
     const resolvedCategory = await resolveCategoryQuery(req.params.categoryId);
     const filter = {
-      category: resolvedCategory,
       isActive: true,
+      ...(resolvedCategory ? { category: resolvedCategory } : {}),
     };
 
     const [products, total] = await Promise.all([

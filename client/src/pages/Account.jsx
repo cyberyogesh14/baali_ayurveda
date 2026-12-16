@@ -47,7 +47,15 @@ export default function Account() {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [avatarBroken, setAvatarBroken] = useState(false);
 
-  const fallbackOrder = readLastOrder();
+  const rawFallbackOrder = readLastOrder();
+  const fallbackOrder =
+    rawFallbackOrder &&
+    user &&
+    ((rawFallbackOrder.userId && String(rawFallbackOrder.userId) === String(user._id)) ||
+      (rawFallbackOrder.user &&
+        String(rawFallbackOrder.user._id || rawFallbackOrder.user) === String(user._id)))
+      ? rawFallbackOrder
+      : null;
 
   useEffect(() => {
     setAvatarBroken(false);
@@ -97,6 +105,22 @@ export default function Account() {
       setError('Please enter a valid email address.');
       return;
     }
+    if (mode === 'forgot') {
+      setSubmitting(true);
+      try {
+        const res = await apiFetch('/api/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email: form.email.trim().toLowerCase() }),
+        });
+        setInfo(res.message || 'If an account exists, a reset email has been sent.');
+      } catch (err) {
+        setError(err.message || 'Could not send reset email.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (mode === 'register') {
       if (!form.name.trim()) {
         setError('Please enter your full name.');
@@ -117,7 +141,23 @@ export default function Account() {
 
     setSubmitting(true);
     try {
-      if (mode === 'register') {
+      if (mode === 'forgot') {
+      setSubmitting(true);
+      try {
+        const res = await apiFetch('/api/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email: form.email.trim().toLowerCase() }),
+        });
+        setInfo(res.message || 'If an account exists, a reset email has been sent.');
+      } catch (err) {
+        setError(err.message || 'Could not send reset email.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (mode === 'register') {
         const result = await register(form);
         if (!result.ok) {
           setError(result.error);
@@ -214,7 +254,47 @@ export default function Account() {
                 onError={() => setAvatarBroken(true)}
                 className="w-16 h-16 rounded-full object-cover border border-[#e9f0d3] shrink-0"
               />
-            ) : (
+            ) : mode === 'forgot' ? (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="forgot-email" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Email address
+                </label>
+                <input
+                  id="forgot-email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="you@example.com"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:border-[#a7c957] focus:ring-1 focus:ring-[#a7c957] bg-gray-50"
+                />
+              </div>
+
+              {info && <p className="text-xs text-[#1f4e3b] bg-[#f4f7ea] p-3 rounded-lg">{info}</p>}
+              {error && <p className="text-xs text-red-500">{error}</p>}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-[#1f4e3b] hover:bg-[#153629] disabled:opacity-60 text-white py-3.5 rounded-full font-medium transition-colors"
+              >
+                {submitting ? 'Sending...' : 'Send Reset Link'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                  setInfo('');
+                }}
+                className="w-full text-center text-xs font-semibold text-[#1f4e3b] hover:underline pt-1"
+              >
+                Back to sign in
+              </button>
+            </form>
+          ) : (
               <div className="w-16 h-16 rounded-full bg-[#e9f0d3] text-[#1f4e3b] flex items-center justify-center text-xl font-bold shrink-0">
                 {user.name?.charAt(0)?.toUpperCase() || 'B'}
               </div>
@@ -319,7 +399,47 @@ export default function Account() {
                   );
                 })}
               </div>
-            ) : (
+            ) : mode === 'forgot' ? (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="forgot-email" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Email address
+                </label>
+                <input
+                  id="forgot-email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="you@example.com"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:border-[#a7c957] focus:ring-1 focus:ring-[#a7c957] bg-gray-50"
+                />
+              </div>
+
+              {info && <p className="text-xs text-[#1f4e3b] bg-[#f4f7ea] p-3 rounded-lg">{info}</p>}
+              {error && <p className="text-xs text-red-500">{error}</p>}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-[#1f4e3b] hover:bg-[#153629] disabled:opacity-60 text-white py-3.5 rounded-full font-medium transition-colors"
+              >
+                {submitting ? 'Sending...' : 'Send Reset Link'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                  setInfo('');
+                }}
+                className="w-full text-center text-xs font-semibold text-[#1f4e3b] hover:underline pt-1"
+              >
+                Back to sign in
+              </button>
+            </form>
+          ) : (
               <p className="text-sm text-gray-500">
                 You have not placed an order yet.{' '}
                 <Link to="/shop" className="text-[#1f4e3b] font-semibold hover:underline">
@@ -344,16 +464,20 @@ export default function Account() {
           <h1 className="text-2xl font-bold text-[#3a5a40]">
             {pendingOtpEmail
               ? 'Verify your email'
-              : mode === 'login'
-                ? 'Welcome back'
-                : 'Create your account'}
+              : mode === 'forgot'
+                ? 'Reset password'
+                : mode === 'login'
+                  ? 'Welcome back'
+                  : 'Create your account'}
           </h1>
           <p className="text-sm text-gray-500 mt-2">
             {pendingOtpEmail
               ? `Enter the 6-digit code sent to ${pendingOtpEmail}`
-              : mode === 'login'
-                ? 'Sign in to track orders and check out faster.'
-                : 'Join Baali Ayurveda for a natural care routine.'}
+              : mode === 'forgot'
+                ? 'Enter your email address to receive a password reset link.'
+                : mode === 'login'
+                  ? 'Sign in to track orders and check out faster.'
+                  : 'Join Baali Ayurveda for a natural care routine.'}
           </p>
         </div>
 
@@ -412,6 +536,46 @@ export default function Account() {
                   Back to sign in
                 </button>
               </div>
+            </form>
+          ) : mode === 'forgot' ? (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="forgot-email" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Email address
+                </label>
+                <input
+                  id="forgot-email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="you@example.com"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:border-[#a7c957] focus:ring-1 focus:ring-[#a7c957] bg-gray-50"
+                />
+              </div>
+
+              {info && <p className="text-xs text-[#1f4e3b] bg-[#f4f7ea] p-3 rounded-lg">{info}</p>}
+              {error && <p className="text-xs text-red-500">{error}</p>}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-[#1f4e3b] hover:bg-[#153629] disabled:opacity-60 text-white py-3.5 rounded-full font-medium transition-colors"
+              >
+                {submitting ? 'Sending...' : 'Send Reset Link'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                  setInfo('');
+                }}
+                className="w-full text-center text-xs font-semibold text-[#1f4e3b] hover:underline pt-1"
+              >
+                Back to sign in
+              </button>
             </form>
           ) : (
             <>
@@ -483,20 +647,37 @@ export default function Account() {
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="account-password" className="block text-sm font-medium text-gray-700 mb-1.5">
-                    Password
-                  </label>
-                  <input
-                    id="account-password"
-                    name="password"
-                    type="password"
-                    value={form.password}
-                    onChange={handleChange}
-                    placeholder="Minimum 8 characters"
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:border-[#a7c957] focus:ring-1 focus:ring-[#a7c957] bg-gray-50"
-                  />
-                </div>
+                {mode !== 'forgot' && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label htmlFor="account-password" className="block text-sm font-medium text-gray-700">
+                        Password
+                      </label>
+                      {mode === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMode('forgot');
+                            setError('');
+                            setInfo('');
+                          }}
+                          className="text-xs font-semibold text-[#1f4e3b] hover:underline"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="account-password"
+                      name="password"
+                      type="password"
+                      value={form.password}
+                      onChange={handleChange}
+                      placeholder="Minimum 8 characters"
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:border-[#a7c957] focus:ring-1 focus:ring-[#a7c957] bg-gray-50"
+                    />
+                  </div>
+                )}
 
                 {mode === 'register' && (
                   <label className="flex items-start gap-2 text-xs text-gray-600 cursor-pointer">

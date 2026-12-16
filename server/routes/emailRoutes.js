@@ -3,8 +3,10 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { emailLimiter } = require('../middleware/rateLimitMiddleware');
+const { primaryClientUrl } = require('../config/env');
+const { escapeHtml } = require('../templates/shared');
 
-const EMAIL_TOKEN_SECRET =
+const getEmailTokenSecret = () =>
   process.env.EMAIL_TOKEN_SECRET || process.env.JWT_SECRET;
 
 const page = ({ title, message, tone = 'green' }) => `<!DOCTYPE html>
@@ -31,7 +33,7 @@ const page = ({ title, message, tone = 'green' }) => `<!DOCTYPE html>
     <div class="icon">${tone === 'green' ? '&#10003;' : '&#9888;'}</div>
     <h1 class="title">${title}</h1>
     <p class="msg">${message}</p>
-    <a href="${process.env.CLIENT_URL || 'http://localhost:5173'}">Back to Baali Ayurveda</a>
+    <a href="${escapeHtml(primaryClientUrl())}">Back to Baali Ayurveda</a>
   </div>
 </body>
 </html>`;
@@ -42,7 +44,7 @@ router.get('/unsubscribe/:token', emailLimiter, async (req, res, next) => {
 
     let payload;
     try {
-      payload = jwt.verify(token, EMAIL_TOKEN_SECRET);
+      payload = jwt.verify(token, getEmailTokenSecret());
     } catch (error) {
       return res
         .status(400)

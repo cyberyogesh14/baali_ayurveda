@@ -600,36 +600,90 @@ exports.updateOrderStatus = async (req, res, next) => {
       });
     }
 
+    const previousStatus = order.orderStatus;
+    let updatedOrder;
+
     if (orderStatus === 'cancelled') {
-      if (order.paymentMethod === 'online' && order.stockReserved) {
-        await stockService.releaseStock(order);
-      } else if (!order.stockRestored) {
-        await stockService.restoreStockForOrder(
-          order.items.map((item) => ({
-            product: item.product,
-            quantity: item.quantity,
-            restoreVisibility: item.deactivatedByStockOut === true,
-          }))
+      updatedOrder = await Order.findOneAndUpdate(
+        {
+          _id: order._id,
+          orderStatus: { $nin: ['cancelled', 'delivered'] },
+        },
+        {
+          $set: { orderStatus: 'cancelled' },
+          $push: {
+            timeline: {
+              status: 'cancelled',
+              date: new Date(),
+              note: note || '',
+            },
+          },
+        },
+        { new: true }
+      ).populate('user', 'name email');
+
+      if (!updatedOrder) {
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot update cancelled order',
+        });
+      }
+
+      if (updatedOrder.paymentMethod === 'online' && updatedOrder.stockReserved) {
+        await stockService.releaseStock(updatedOrder);
+      } else {
+        const claimedRestore = await Order.findOneAndUpdate(
+          { _id: updatedOrder._id, stockRestored: { $ne: true } },
+          { $set: { stockRestored: true } },
+          { new: true }
         );
-        order.stockRestored = true;
+        if (claimedRestore) {
+          await stockService.restoreStockForOrder(
+            claimedRestore.items.map((item) => ({
+              product: item.product,
+              quantity: item.quantity,
+              restoreVisibility: item.deactivatedByStockOut === true,
+            }))
+          );
+        }
       }
       await invalidateCatalogueCache();
+      updatedOrder =
+        (await Order.findById(updatedOrder._id).populate('user', 'name email')) ||
+        updatedOrder;
+    } else {
+      const statusFilter =
+        orderStatus === 'delivered'
+          ? { $ne: 'cancelled' }
+          : { $nin: ['cancelled', 'delivered'] };
+
+      const setFields = { orderStatus };
+      if (orderStatus === 'delivered' && order.paymentMethod === 'cod') {
+        setFields.paymentStatus = 'cod';
+      }
+
+      updatedOrder = await Order.findOneAndUpdate(
+        { _id: order._id, orderStatus: statusFilter },
+        {
+          $set: setFields,
+          $push: {
+            timeline: {
+              status: orderStatus,
+              date: new Date(),
+              note: note || '',
+            },
+          },
+        },
+        { new: true }
+      ).populate('user', 'name email');
+
+      if (!updatedOrder) {
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot update order at this stage',
+        });
+      }
     }
-
-    const previousStatus = order.orderStatus;
-
-    order.orderStatus = orderStatus;
-    order.timeline.push({
-      status: orderStatus,
-      date: new Date(),
-      note: note || '',
-    });
-
-    if (orderStatus === 'delivered' && order.paymentMethod === 'cod') {
-      order.paymentStatus = 'cod';
-    }
-
-    await order.save();
 
     const statusMessages = {
       confirmed: 'Your order has been confirmed',
@@ -640,9 +694,11 @@ exports.updateOrderStatus = async (req, res, next) => {
       cancelled: 'Your order has been cancelled',
     };
 
-    const recipientEmail = order.user?.email || order.guestEmail;
+    const recipientEmail = updatedOrder.user?.email || updatedOrder.guestEmail;
     const recipientName =
-      order.user?.name || order.shippingAddress?.fullName || 'Customer';
+      updatedOrder.user?.name ||
+      updatedOrder.shippingAddress?.fullName ||
+      'Customer';
 
     if (
       recipientEmail &&
@@ -653,7 +709,7 @@ exports.updateOrderStatus = async (req, res, next) => {
         await emailService.sendOrderStatusEmail({
           to: recipientEmail,
           customerName: recipientName,
-          orderNumber: order.orderNumber,
+          orderNumber: updatedOrder.orderNumber,
           status: orderStatus,
           message: statusMessages[orderStatus],
         });
@@ -665,7 +721,7 @@ exports.updateOrderStatus = async (req, res, next) => {
     res.json({
       success: true,
       message: `Order status updated to ${orderStatus}`,
-      data: order,
+      data: updatedOrder,
     });
   } catch (error) {
     next(error);
@@ -849,32 +905,91 @@ exports.updateSettings = async (req, res, next) => {
     if (
       updates.freeDeliveryThreshold !== undefined &&
       (Number(updates.freeDeliveryThreshold) < 0 ||
-        Number.isNaN(Number(updates.freeDeliveryThreshold)))
+        !Number.isFinite(Number(updates.freeDeliveryThreshold)))
     ) {
       return res.status(400).json({
         success: false,
         message: 'freeDeliveryThreshold must be a valid number',
       });
     }
+    if (updates.freeDeliveryThreshold !== undefined) {
+      updates.freeDeliveryThreshold = Number(updates.freeDeliveryThreshold);
+    }
     if (
       updates.deliveryFee !== undefined &&
       (Number(updates.deliveryFee) < 0 ||
-        Number.isNaN(Number(updates.deliveryFee)))
+        !Number.isFinite(Number(updates.deliveryFee)))
     ) {
       return res.status(400).json({
         success: false,
         message: 'deliveryFee must be a valid number',
       });
     }
+    if (updates.deliveryFee !== undefined) {
+      updates.deliveryFee = Number(updates.deliveryFee);
+    }
     if (
       updates.gstPercentage !== undefined &&
       (Number(updates.gstPercentage) < 0 ||
         Number(updates.gstPercentage) > 100 ||
-        Number.isNaN(Number(updates.gstPercentage)))
+        !Number.isFinite(Number(updates.gstPercentage)))
     ) {
       return res.status(400).json({
         success: false,
         message: 'gstPercentage must be between 0 and 100',
+      });
+    }
+    if (updates.gstPercentage !== undefined) {
+      updates.gstPercentage = Number(updates.gstPercentage);
+    }
+
+    const stringBounds = {
+      contactEmail: 254,
+      contactPhone: 30,
+      storeName: 120,
+      storeAddress: 500,
+      gstin: 30,
+      invoiceFooter: 500,
+    };
+
+    for (const [key, maxLen] of Object.entries(stringBounds)) {
+      if (updates[key] !== undefined) {
+        if (typeof updates[key] !== 'string') {
+          return res.status(400).json({
+            success: false,
+            message: `${key} must be a string`,
+          });
+        }
+        const trimmed = updates[key].trim();
+        if (trimmed.length > maxLen) {
+          return res.status(400).json({
+            success: false,
+            message: `${key} must be at most ${maxLen} characters`,
+          });
+        }
+        updates[key] = trimmed;
+      }
+    }
+
+    if (updates.contactEmail !== undefined) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.contactEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: 'contactEmail must be a valid email address',
+        });
+      }
+      updates.contactEmail = updates.contactEmail.toLowerCase();
+    }
+    if (updates.contactPhone !== undefined && !updates.contactPhone) {
+      return res.status(400).json({
+        success: false,
+        message: 'contactPhone cannot be empty',
+      });
+    }
+    if (updates.storeName !== undefined && !updates.storeName) {
+      return res.status(400).json({
+        success: false,
+        message: 'storeName cannot be empty',
       });
     }
 

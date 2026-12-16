@@ -2,9 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  Banknote,
+  CreditCard,
   Lock,
   ShieldCheck,
   ShoppingBag,
+  Smartphone,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -47,8 +50,8 @@ function ensureRazorpayLoaded() {
 }
 
 export default function Checkout() {
-  const { items, subtotal, shipping, total, totalItems, clearCart } = useCart();
-  const { user } = useAuth();
+  const { items, subtotal, shipping, gstAmount, total, totalItems, clearCart } = useCart();
+  const { user, token, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     ...initialForm,
@@ -56,6 +59,8 @@ export default function Checkout() {
     firstName: user?.name?.split(' ')[0] ?? '',
     lastName: user?.name?.split(' ').slice(1).join(' ') ?? '',
   });
+  const [paymentMethod, setPaymentMethod] = useState('upi');
+  const [razorpayStatus, setRazorpayStatus] = useState({ checked: false, available: true, message: '' });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [paymentPhase, setPaymentPhase] = useState('');
@@ -72,6 +77,28 @@ export default function Checkout() {
       phone: prev.phone || user.phone || '',
     }));
   }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch('/api/payments/razorpay/status')
+      .then((res) => {
+        if (cancelled) return;
+        const data = res?.data || {};
+        setRazorpayStatus({
+          checked: true,
+          available: Boolean(data.available),
+          message: data.message || '',
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRazorpayStatus({ checked: true, available: false, message: '' });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -92,6 +119,19 @@ export default function Checkout() {
     return nextErrors;
   };
 
+  const syncServerCart = async () => {
+    await apiFetch('/api/cart', { method: 'DELETE', token }).catch(() => {});
+    for (const item of items) {
+      const productId = item.productId || (item._id ? String(item._id) : null);
+      if (!productId) continue;
+      await apiFetch('/api/cart', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ productId, quantity: item.qty }),
+      });
+    }
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     const nextErrors = validate();
@@ -103,10 +143,65 @@ export default function Checkout() {
       return;
     }
 
+    const customerPayload = {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+    };
+    const shippingAddressPayload = {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      pincode: form.pincode.trim(),
+    };
+    const itemsPayload = items.map((item) => ({
+      productId: item.productId || (item._id ? String(item._id) : undefined),
+      slug: item.slug ?? item.id,
+      qty: item.qty,
+    }));
+
     setSubmitting(true);
     setPaymentPhase('creating');
 
     try {
+      if (paymentMethod === 'cod') {
+        const codRes = await apiFetch('/api/orders/guest', {
+          method: 'POST',
+          ...(isAuthenticated && token ? { token } : {}),
+          body: JSON.stringify({
+            customer: customerPayload,
+            shippingAddress: shippingAddressPayload,
+            payment: 'cod',
+            items: itemsPayload,
+          }),
+        });
+        const confirmedOrder = codRes.order || codRes.data;
+        localStorage.setItem(
+          'baali-last-order',
+          JSON.stringify({ ...confirmedOrder, userId: user?._id || null })
+        );
+        clearCart();
+        navigate('/order-success');
+        return;
+      }
+
+      const statusRes = await apiFetch('/api/payments/razorpay/status').catch(() => null);
+      if (statusRes?.data && !statusRes.data.available) {
+        setRazorpayStatus({
+          checked: true,
+          available: false,
+          message: statusRes.data.message || '',
+        });
+        throw new Error(
+          statusRes.data.message ||
+            'Online payments are temporarily unavailable. Please choose Cash on Delivery.'
+        );
+      }
+
       const sdkReady = await ensureRazorpayLoaded();
       if (!sdkReady) {
         throw new Error(
@@ -114,33 +209,30 @@ export default function Checkout() {
         );
       }
 
-      const createRes = await apiFetch('/api/payments/razorpay/guest/create-order', {
-        method: 'POST',
-        body: JSON.stringify({
-          customer: {
-            firstName: form.firstName.trim(),
-            lastName: form.lastName.trim(),
-            email: form.email.trim(),
-            phone: form.phone.trim(),
-          },
-          shippingAddress: {
-            firstName: form.firstName.trim(),
-            lastName: form.lastName.trim(),
-            phone: form.phone.trim(),
-            address: form.address.trim(),
-            city: form.city.trim(),
-            state: form.state.trim(),
-            pincode: form.pincode.trim(),
-          },
-          items: items.map((item) => ({
-            productId: item.productId || (item._id ? String(item._id) : undefined),
-            slug: item.slug ?? item.id,
-            qty: item.qty,
-          })),
-          pendingOrderId: pendingOrderRef.current?.internalOrderId || undefined,
-          pendingRazorpayOrderId: pendingOrderRef.current?.razorpayOrderId || undefined,
-        }),
-      });
+      const useAuthEndpoints = Boolean(isAuthenticated && token);
+      let createRes;
+
+      if (useAuthEndpoints) {
+        await syncServerCart();
+        createRes = await apiFetch('/api/payments/razorpay/create-order', {
+          method: 'POST',
+          token,
+          body: JSON.stringify({
+            shippingAddress: shippingAddressPayload,
+          }),
+        });
+      } else {
+        createRes = await apiFetch('/api/payments/razorpay/guest/create-order', {
+          method: 'POST',
+          body: JSON.stringify({
+            customer: customerPayload,
+            shippingAddress: shippingAddressPayload,
+            items: itemsPayload,
+            pendingOrderId: pendingOrderRef.current?.internalOrderId || undefined,
+            pendingRazorpayOrderId: pendingOrderRef.current?.razorpayOrderId || undefined,
+          }),
+        });
+      }
 
       const orderData = createRes.data || createRes;
       const razorpayOrderId = orderData.razorpayOrderId || orderData.order_id;
@@ -185,24 +277,38 @@ export default function Checkout() {
           setPaymentPhase('verifying');
           setSubmitError('');
           try {
-            const verifyRes = await apiFetch('/api/payments/razorpay/guest/verify', {
-              method: 'POST',
-              body: JSON.stringify({
-                internalOrderId: orderData.internalOrderId,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                customer: {
-                  firstName: form.firstName.trim(),
-                  lastName: form.lastName.trim(),
-                  email: form.email.trim(),
-                },
-              }),
-            });
+            const verifyRes = useAuthEndpoints
+              ? await apiFetch('/api/payments/razorpay/verify', {
+                  method: 'POST',
+                  token,
+                  body: JSON.stringify({
+                    internalOrderId: orderData.internalOrderId,
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature,
+                  }),
+                })
+              : await apiFetch('/api/payments/razorpay/guest/verify', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    internalOrderId: orderData.internalOrderId,
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature,
+                    customer: {
+                      firstName: form.firstName.trim(),
+                      lastName: form.lastName.trim(),
+                      email: form.email.trim(),
+                    },
+                  }),
+                });
 
             const confirmedOrder = verifyRes.order || verifyRes.data;
             pendingOrderRef.current = null;
-            localStorage.setItem('baali-last-order', JSON.stringify(confirmedOrder));
+            localStorage.setItem(
+              'baali-last-order',
+              JSON.stringify({ ...confirmedOrder, userId: user?._id || null })
+            );
             clearCart();
             navigate('/order-success');
           } catch (verifyError) {
@@ -406,25 +512,72 @@ export default function Checkout() {
 
             <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
               <h2 className="text-lg font-bold text-gray-800 mb-5">Payment Method</h2>
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 border border-[#a7c957] bg-[#f4f7ea] rounded-xl p-4">
-                <span className="text-[#1f4e3b] shrink-0">
-                  <ShieldCheck size={22} />
-                </span>
-                <div className="flex-1 min-w-0">
-                  <span className="block text-sm font-semibold text-gray-800">
-                    Online Payment via Razorpay
-                  </span>
-                  <span className="block text-xs text-gray-500">
-                    Pay securely with UPI (GPay, PhonePe, Paytm), Cards, NetBanking, or Wallets
-                  </span>
-                </div>
-                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-[#1f4e3b] bg-white px-2.5 py-1 rounded-full border border-[#a7c957]/60">
-                  Secure
-                </span>
+              <div className="space-y-3">
+                {[
+                  {
+                    id: 'upi',
+                    title: 'UPI (GPay, PhonePe, Paytm)',
+                    desc: 'Instant online payment via Razorpay',
+                    icon: <Smartphone size={20} />,
+                    badge: 'Razorpay',
+                    online: true,
+                  },
+                  {
+                    id: 'card',
+                    title: 'Credit / Debit Card / NetBanking',
+                    desc: 'Pay securely via Razorpay',
+                    icon: <CreditCard size={20} />,
+                    badge: 'Razorpay',
+                    online: true,
+                  },
+                  {
+                    id: 'cod',
+                    title: 'Cash on Delivery (COD)',
+                    desc: 'Pay with cash or UPI when your order arrives',
+                    icon: <Banknote size={20} />,
+                    badge: 'COD',
+                    online: false,
+                  },
+                ].map((opt) => {
+                  const selected = paymentMethod === opt.id;
+                  const unavailable = opt.online && razorpayStatus.checked && !razorpayStatus.available;
+                  return (
+                    <label
+                      key={opt.id}
+                      className={`flex flex-wrap sm:flex-nowrap items-center gap-3 border rounded-xl p-4 cursor-pointer transition-colors ${
+                        selected
+                          ? 'border-[#a7c957] bg-[#f4f7ea]'
+                          : 'border-gray-200 hover:border-gray-300 bg-white'
+                      } ${unavailable ? 'opacity-60' : ''}`}
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value={opt.id}
+                        checked={selected}
+                        onChange={() => {
+                          setPaymentMethod(opt.id);
+                          setSubmitError('');
+                        }}
+                        className="accent-[#1f4e3b]"
+                      />
+                      <span className="text-[#1f4e3b] shrink-0">{opt.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-sm font-semibold text-gray-800">{opt.title}</span>
+                        <span className="block text-xs text-gray-500">
+                          {unavailable ? 'Currently unavailable — please use Cash on Delivery' : opt.desc}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-[#1f4e3b] bg-white px-2.5 py-1 rounded-full border border-[#a7c957]/60">
+                        {opt.badge}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
-              <p className="text-xs text-gray-500 mt-4">
-                Prices, taxes, and shipping are verified securely by our server before payment. All payments are
-                processed securely via Razorpay.
+              <p className="text-xs text-gray-500 mt-4 flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-[#1f4e3b] shrink-0" />
+                Prices, taxes, and shipping are verified securely by our server before order confirmation.
               </p>
             </section>
           </div>
@@ -464,6 +617,12 @@ export default function Checkout() {
                   <span>Shipping</span>
                   <span>{shipping === 0 ? 'Free' : formatPrice(shipping)}</span>
                 </div>
+                {gstAmount > 0 && (
+                  <div className="flex justify-between text-gray-600">
+                    <span>GST</span>
+                    <span>{formatPrice(gstAmount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-base font-bold text-gray-900 pt-2 border-t border-gray-100">
                   <span>Total</span>
                   <span>{formatPrice(total)}</span>
@@ -487,8 +646,12 @@ export default function Checkout() {
                     ? 'Verifying payment...'
                     : paymentPhase === 'checkout'
                       ? 'Complete payment in Razorpay...'
-                      : 'Initializing payment...'
-                  : `Pay ${formatPrice(total)}`}
+                      : paymentMethod === 'cod'
+                        ? 'Placing order...'
+                        : 'Initializing payment...'
+                  : paymentMethod === 'cod'
+                    ? `Place COD Order (${formatPrice(total)})`
+                    : `Pay ${formatPrice(total)}`}
               </button>
               <p className="text-[11px] text-gray-500 text-center mt-3 leading-relaxed">
                 By placing this order you agree to our{' '}

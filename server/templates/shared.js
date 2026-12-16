@@ -1,3 +1,5 @@
+const { primaryClientUrl } = require('../config/env');
+
 const escapeHtml = (value) =>
   String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -5,8 +7,6 @@ const escapeHtml = (value) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
 const BRAND_BLUE = '#1f4e3b';
 const DARK = '#1a2e25';
@@ -104,4 +104,8 @@ function layout({ title, badge, body, showFooter = true, unsubscribeUrl = '' }) 
 </html>`;
 }
 
-module.exports = { escapeHtml, styles, layout, CLIENT_URL };
+module.exports = { escapeHtml, styles, layout, primaryClientUrl };
+Object.defineProperty(module.exports, 'CLIENT_URL', {
+  get: primaryClientUrl,
+  enumerable: true,
+});

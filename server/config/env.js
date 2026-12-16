@@ -373,4 +373,10 @@ function redactUrl(url) {
   }
 }
 
-module.exports = { config, validate, describe, redactUrl, int, bool };
+const primaryClientUrl = () =>
+  (process.env.CLIENT_URL || '')
+    .split(',')[0]
+    .trim()
+    .replace(/\/+$/, '') || 'http://localhost:5173';
+
+module.exports = { config, validate, describe, redactUrl, int, bool, primaryClientUrl };

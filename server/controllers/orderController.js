@@ -112,10 +112,7 @@ exports.createOrder = async (req, res, next) => {
 
       const finalItems = orderItems.map((item) => ({
         ...item,
-        deactivatedByStockOut:
-          cartLines.length === 1
-            ? deactivatedProducts.has(String(item.product))
-            : item.deactivatedByStockOut,
+        deactivatedByStockOut: deactivatedProducts.has(String(item.product)),
       }));
 
       let order;
@@ -266,10 +263,7 @@ exports.createGuestOrder = async (req, res, next) => {
 
       const finalItems = orderItems.map((item) => ({
         ...item,
-        deactivatedByStockOut:
-          cartLines.length === 1
-            ? deactivatedProducts.has(String(item.product))
-            : item.deactivatedByStockOut,
+        deactivatedByStockOut: deactivatedProducts.has(String(item.product)),
       }));
 
       try {
@@ -457,16 +451,18 @@ exports.trackOrder = async (req, res, next) => {
 
 exports.cancelOrder = async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const existing = await Order.findById(req.params.id)
+      .select('user orderStatus')
+      .lean();
 
-    if (!order) {
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'Order not found',
       });
     }
 
-    const isOwner = order.user && order.user.toString() === req.user._id.toString();
+    const isOwner = existing.user && existing.user.toString() === req.user._id.toString();
     if (!isOwner) {
       return res.status(403).json({
         success: false,
@@ -474,31 +470,59 @@ exports.cancelOrder = async (req, res, next) => {
       });
     }
 
-    if (!['pending', 'confirmed'].includes(order.orderStatus)) {
+    if (!['pending', 'confirmed'].includes(existing.orderStatus)) {
       return res.status(400).json({
         success: false,
         message: 'Order cannot be cancelled at this stage',
       });
     }
 
-    order.orderStatus = 'cancelled';
-    order.timeline.push({ status: 'cancelled', date: new Date() });
-
-    await stockService.restoreStockForOrder(
-      order.items.map((item) => ({
-        product: item.product,
-        quantity: item.quantity,
-        restoreVisibility: item.deactivatedByStockOut === true,
-      }))
+    const cancelledOrder = await Order.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        user: req.user._id,
+        orderStatus: { $in: ['pending', 'confirmed'] },
+      },
+      {
+        $set: { orderStatus: 'cancelled' },
+        $push: { timeline: { status: 'cancelled', date: new Date() } },
+      },
+      { new: true }
     );
 
-    await order.save();
+    if (!cancelledOrder) {
+      return res.status(400).json({
+        success: false,
+        message: 'Order cannot be cancelled at this stage',
+      });
+    }
+
+    if (cancelledOrder.paymentMethod === 'online' && cancelledOrder.stockReserved) {
+      await stockService.releaseStock(cancelledOrder);
+    } else {
+      const claimedRestore = await Order.findOneAndUpdate(
+        { _id: cancelledOrder._id, stockRestored: { $ne: true } },
+        { $set: { stockRestored: true } },
+        { new: true }
+      );
+      if (claimedRestore) {
+        await stockService.restoreStockForOrder(
+          claimedRestore.items.map((item) => ({
+            product: item.product,
+            quantity: item.quantity,
+            restoreVisibility: item.deactivatedByStockOut === true,
+          }))
+        );
+      }
+    }
+
     await invalidateCatalogueCache();
+    const updatedOrder = (await Order.findById(cancelledOrder._id)) || cancelledOrder;
 
     res.json({
       success: true,
       message: 'Order cancelled',
-      data: order,
+      data: updatedOrder,
     });
   } catch (error) {
     next(error);

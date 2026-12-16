@@ -58,6 +58,17 @@ const safeCombined = ':remote-addr - :method :url :status :res[content-length] -
 const buildLogger = () => {
   if (config.env === 'test') return null;
 
+  if (config.isProduction && !config.logging.requests) {
+    if (!announced) {
+      announced = true;
+      console.log(
+        `[logging] access logs are OFF in production (LOG_REQUESTS not set). ` +
+          'Errors are still logged. Set LOG_REQUESTS=true to enable them.'
+      );
+    }
+    return null;
+  }
+
   const format = config.isProduction ? safeCombined : 'dev';
   const prefix = config.isProduction ? `${workerTag()} ` : '';
 
@@ -79,16 +90,6 @@ const buildLogger = () => {
       },
     },
   });
-
-  if (!announced) {
-    announced = true;
-    if (config.isProduction && !config.logging.requests) {
-      console.log(
-        `[logging] access logs are OFF in production (LOG_REQUESTS not set). ` +
-          'Errors are still logged. Set LOG_REQUESTS=true to enable them.'
-      );
-    }
-  }
 
   return logger;
 };

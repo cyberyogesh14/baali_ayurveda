@@ -1,4 +1,4 @@
-const { escapeHtml, styles, layout, CLIENT_URL } = require('./shared');
+const { escapeHtml, styles, layout, primaryClientUrl } = require('./shared');
 
 const welcomeEmail = ({ name, marketingConsent = false }) => {
   const body = `
@@ -24,7 +24,7 @@ const welcomeEmail = ({ name, marketingConsent = false }) => {
         : 'Want wellness tips, offers and new product updates? You can opt in anytime from your profile.'}
     </p>
     <p style="margin:24px 0;">
-      <a href="${escapeHtml(CLIENT_URL)}/shop" style="${styles.button}">Explore Store</a>
+      <a href="${escapeHtml(primaryClientUrl())}/shop" style="${styles.button}">Explore Store</a>
     </p>
     <p style="${styles.p}">Warm regards,<br />The Baali Ayurveda Team</p>
   `;

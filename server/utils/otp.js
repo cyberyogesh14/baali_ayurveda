@@ -5,14 +5,14 @@ const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
 
-const OTP_SECRET = process.env.OTP_SECRET || process.env.JWT_SECRET;
+const getOtpSecret = () => process.env.OTP_SECRET || process.env.JWT_SECRET;
 
 const generateOtp = () =>
   String(crypto.randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, '0');
 
 const hashOtp = (otp) =>
   crypto
-    .createHmac('sha256', OTP_SECRET)
+    .createHmac('sha256', getOtpSecret())
     .update(String(otp))
     .digest('hex');
 

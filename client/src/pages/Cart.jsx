@@ -10,14 +10,16 @@ export default function Cart() {
     updateQty,
     removeItem,
     subtotal,
+    grossSubtotal,
     savings,
     shipping,
+    gstAmount,
     total,
     totalItems,
     freeShippingThreshold,
   } = useCart();
 
-  const remainingForFreeShipping = Math.max(freeShippingThreshold - subtotal, 0);
+  const remainingForFreeShipping = Math.max(freeShippingThreshold - grossSubtotal, 0);
 
   if (items.length === 0) {
     return (
@@ -149,6 +151,12 @@ export default function Cart() {
                   <span>Shipping</span>
                   <span>{shipping === 0 ? 'Free' : formatPrice(shipping)}</span>
                 </div>
+                {gstAmount > 0 && (
+                  <div className="flex justify-between text-gray-600">
+                    <span>GST</span>
+                    <span>{formatPrice(gstAmount)}</span>
+                  </div>
+                )}
                 <div className="border-t border-gray-100 pt-3 flex justify-between text-base font-bold text-gray-900">
                   <span>Total</span>
                   <span>{formatPrice(total)}</span>

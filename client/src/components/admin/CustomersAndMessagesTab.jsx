@@ -1,11 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Mail, Search, ShieldCheck, ShieldOff } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import PaginationBar from './PaginationBar';
 
 export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
   const [subTab, setSubTab] = useState('contacts');
   const [contacts, setContacts] = useState([]);
+  const [contactsPage, setContactsPage] = useState(1);
+  const [contactsPagination, setContactsPagination] = useState({ page: 1, pages: 1, total: 0, limit: 20 });
   const [users, setUsers] = useState([]);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersPagination, setUsersPagination] = useState({ page: 1, pages: 1, total: 0, limit: 20 });
   const [userSearch, setUserSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const onNotifyRef = useRef(onNotify);
@@ -14,29 +19,34 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
   const loadContacts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/admin/contacts?limit=50', { token });
-      setContacts(Array.isArray(res?.data) ? res.data : []);
+      const params = new URLSearchParams({ page: String(contactsPage), limit: '20' });
+      const res = await apiFetch(`/api/admin/contacts?${params.toString()}`, { token });
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setContacts(list);
+      setContactsPagination(res?.pagination || { page: contactsPage, pages: 1, total: list.length, limit: 20 });
     } catch (err) {
       onNotifyRef.current(err.message || 'Failed to load messages', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, contactsPage]);
 
   const loadUsers = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: '50' });
+      const params = new URLSearchParams({ page: String(usersPage), limit: '20' });
       if (userSearch.trim()) params.set('search', userSearch.trim());
       const res = await apiFetch(`/api/admin/users?${params.toString()}`, { token });
-      setUsers(Array.isArray(res?.data) ? res.data : []);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setUsers(list);
+      setUsersPagination(res?.pagination || { page: usersPage, pages: 1, total: list.length, limit: 20 });
     } catch (err) {
       onNotifyRef.current(err.message || 'Failed to load users', 'error');
     } finally {
       setLoading(false);
     }
-  }, [token, isAdmin, userSearch]);
+  }, [token, isAdmin, usersPage, userSearch]);
 
   useEffect(() => {
     if (subTab === 'contacts') loadContacts();
@@ -101,45 +111,48 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
       </div>
 
       {subTab === 'contacts' ? (
-        <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100">
-          {loading ? (
-            <div className="p-8 text-center text-sm text-gray-500">Loading messages...</div>
-          ) : contacts.length === 0 ? (
-            <div className="p-8 text-center text-sm text-gray-500">No contact inquiries yet.</div>
-          ) : (
-            contacts.map((msg) => (
-              <div key={msg._id} className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-gray-800">{msg.name}</span>
-                    <span className="text-xs text-gray-500 flex items-center gap-1">
-                      <Mail size={12} /> {msg.email}
-                    </span>
-                    <span className="text-[11px] uppercase font-semibold px-2 py-0.5 rounded-full bg-[#e9f0d3] text-[#1f4e3b]">
-                      {msg.status}
-                    </span>
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          <div className="divide-y divide-gray-100">
+            {loading ? (
+              <div className="p-8 text-center text-sm text-gray-500">Loading messages...</div>
+            ) : contacts.length === 0 ? (
+              <div className="p-8 text-center text-sm text-gray-500">No contact inquiries yet.</div>
+            ) : (
+              contacts.map((msg) => (
+                <div key={msg._id} className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-gray-800">{msg.name}</span>
+                      <span className="text-xs text-gray-500 flex items-center gap-1">
+                        <Mail size={12} /> {msg.email}
+                      </span>
+                      <span className="text-[11px] uppercase font-semibold px-2 py-0.5 rounded-full bg-[#e9f0d3] text-[#1f4e3b]">
+                        {msg.status}
+                      </span>
+                    </div>
+                    {msg.subject && <p className="text-sm font-medium text-gray-700">{msg.subject}</p>}
+                    <p className="text-sm text-gray-600">{msg.message}</p>
+                    <p className="text-[11px] text-gray-400">
+                      {new Date(msg.createdAt).toLocaleString('en-IN')}
+                    </p>
                   </div>
-                  {msg.subject && <p className="text-sm font-medium text-gray-700">{msg.subject}</p>}
-                  <p className="text-sm text-gray-600">{msg.message}</p>
-                  <p className="text-[11px] text-gray-400">
-                    {new Date(msg.createdAt).toLocaleString('en-IN')}
-                  </p>
-                </div>
 
-                <select
-                  value={msg.status}
-                  onChange={(e) => updateContactStatus(msg._id, e.target.value)}
-                  className="text-xs border border-gray-200 rounded-lg px-3 py-1.5 bg-white h-fit"
-                >
-                  {['new', 'read', 'replied', 'archived'].map((st) => (
-                    <option key={st} value={st}>
-                      {st.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))
-          )}
+                  <select
+                    value={msg.status}
+                    onChange={(e) => updateContactStatus(msg._id, e.target.value)}
+                    className="text-xs border border-gray-200 rounded-lg px-3 py-1.5 bg-white h-fit"
+                  >
+                    {['new', 'read', 'replied', 'archived'].map((st) => (
+                      <option key={st} value={st}>
+                        {st.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))
+            )}
+          </div>
+          <PaginationBar pagination={contactsPagination} onPageChange={setContactsPage} />
         </div>
       ) : (
         <div className="space-y-4">
@@ -148,7 +161,10 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
             <input
               type="search"
               value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
+              onChange={(e) => {
+                setUserSearch(e.target.value);
+                setUsersPage(1);
+              }}
               placeholder="Search name, email, phone..."
               className="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-[#a7c957]"
             />
@@ -220,6 +236,7 @@ export default function CustomersAndMessagesTab({ token, isAdmin, onNotify }) {
                 </table>
               </div>
             )}
+            <PaginationBar pagination={usersPagination} onPageChange={setUsersPage} />
           </div>
         </div>
       )}

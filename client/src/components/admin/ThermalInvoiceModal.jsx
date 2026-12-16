@@ -292,14 +292,11 @@ export function triggerThermalIframePrint(invoice, paperWidthMm = 80) {
   iframe.style.width = '0';
   iframe.style.height = '0';
   iframe.style.border = '0';
-  document.body.appendChild(iframe);
 
-  const doc = iframe.contentWindow.document;
-  doc.open();
-  doc.write(html);
-  doc.close();
-
+  let cleaned = false;
   const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
     setTimeout(() => {
       if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
     }, 1000);
@@ -307,12 +304,25 @@ export function triggerThermalIframePrint(invoice, paperWidthMm = 80) {
 
   iframe.onload = () => {
     try {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
     } finally {
       cleanup();
     }
   };
+
+  document.body.appendChild(iframe);
+
+  try {
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(html);
+    doc.close();
+  } catch {
+    cleanup();
+  }
+
+  setTimeout(cleanup, 15000);
 }
 
 export default function ThermalInvoiceModal({

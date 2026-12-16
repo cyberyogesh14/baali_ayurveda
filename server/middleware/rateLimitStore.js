@@ -221,7 +221,7 @@ const storeStatus = () => ({
   store: config.redis.configured ? 'redis' : 'memory',
   configured: config.redis.configured,
   failClosed: config.redis.failClosed,
-  namespaces: ['api', 'auth', 'email', 'otp', 'payment'],
+  namespaces: ['api', 'auth', 'email', 'otp', 'order', 'payment'],
 });
 
 module.exports = {

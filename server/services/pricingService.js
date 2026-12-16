@@ -69,7 +69,11 @@ const buildOrderFromItems = async (rawItems) => {
     const key = String(product._id);
     const existing = mergedLines.get(key);
     if (existing) {
-      existing.quantity += quantity;
+      const combinedQty = existing.quantity + quantity;
+      if (combinedQty > 100) {
+        throw new ApiError(400, `Invalid quantity for ${product.name}`);
+      }
+      existing.quantity = combinedQty;
     } else {
       mergedLines.set(key, { product, quantity });
     }
@@ -116,7 +120,13 @@ const buildOrderFromItems = async (rawItems) => {
   }
 
   const settings = await getSettings();
-  const freeDeliveryThreshold = Number(settings.freeDeliveryThreshold) || 499;
+  const rawThreshold =
+    settings.freeDeliveryThreshold === undefined ||
+    settings.freeDeliveryThreshold === null ||
+    settings.freeDeliveryThreshold === ''
+      ? NaN
+      : Number(settings.freeDeliveryThreshold);
+  const freeDeliveryThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 499;
   const deliveryFee = Number(settings.deliveryFee) || 0;
   const gstPercentage = Number(settings.gstPercentage) || 0;
 

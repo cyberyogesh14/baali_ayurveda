@@ -117,7 +117,6 @@ const CATEGORY_EDITABLE_FIELDS = [
   'name',
   'description',
   'slug',
-  'image',
   'seoTitle',
   'seoDescription',
 ];
@@ -135,8 +134,14 @@ exports.updateCategory = async (req, res, next) => {
     // left untouched on the stored document.
     Object.assign(updateData, sanitizeSeoFields(updateData));
 
-    if (req.user.role === 'admin' && typeof req.body.isActive === 'boolean') {
-      updateData.isActive = req.body.isActive;
+    if (req.user.role === 'admin' && req.body.isActive !== undefined) {
+      if (typeof req.body.isActive === 'boolean') {
+        updateData.isActive = req.body.isActive;
+      } else if (req.body.isActive === 'true') {
+        updateData.isActive = true;
+      } else if (req.body.isActive === 'false') {
+        updateData.isActive = false;
+      }
     }
 
     if (req.file) {

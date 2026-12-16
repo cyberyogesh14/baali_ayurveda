@@ -6,17 +6,18 @@ const orderConfirmationTemplate = require('../templates/orderConfirmationEmail')
 const orderStatusTemplate = require('../templates/orderStatusEmail');
 const marketingTemplate = require('../templates/marketingEmail');
 
-const EMAIL_TOKEN_SECRET =
+const getEmailTokenSecret = () =>
   process.env.EMAIL_TOKEN_SECRET || process.env.JWT_SECRET;
-const API_BASE_URL = process.env.API_URL || 'http://localhost:5002/api';
+const getApiBaseUrl = () =>
+  (process.env.API_URL || 'http://localhost:5002/api').replace(/\/+$/, '');
 
 const createUnsubscribeToken = (userId) =>
-  jwt.sign({ sub: String(userId), purpose: 'email_unsubscribe' }, EMAIL_TOKEN_SECRET, {
+  jwt.sign({ sub: String(userId), purpose: 'email_unsubscribe' }, getEmailTokenSecret(), {
     expiresIn: '365d',
   });
 
 const buildUnsubscribeUrl = (userId) =>
-  `${API_BASE_URL}/email/unsubscribe/${createUnsubscribeToken(userId)}`;
+  `${getApiBaseUrl()}/email/unsubscribe/${createUnsubscribeToken(userId)}`;
 
 const send = async ({ to, subject, html }) => {
   try {

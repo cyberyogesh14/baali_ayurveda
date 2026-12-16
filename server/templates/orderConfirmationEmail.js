@@ -1,4 +1,4 @@
-const { escapeHtml, styles, layout, CLIENT_URL } = require('./shared');
+const { escapeHtml, styles, layout, primaryClientUrl } = require('./shared');
 
 const formatINR = (amount) =>
   `₹${Number(amount || 0).toLocaleString('en-IN', {
@@ -126,7 +126,7 @@ const orderConfirmationEmail = ({
     <p style="margin:0 0 24px;font-size:14px;color:#334155;line-height:1.6;">${addr}</p>
 
     <p style="margin:24px 0;">
-      <a href="${escapeHtml(CLIENT_URL)}/account" style="${styles.button}">View Order</a>
+      <a href="${escapeHtml(primaryClientUrl())}/account" style="${styles.button}">View Order</a>
     </p>
     <p style="${styles.p}">Thanks for shopping with us!<br />The Baali Ayurveda Team</p>
   `;

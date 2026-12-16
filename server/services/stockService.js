@@ -18,65 +18,51 @@ const { invalidateCatalogueCache } = require('../utils/catalogueCache');
 const claimReservation = (orderId) =>
   Order.findOneAndUpdate(
     { _id: orderId, stockReserved: { $ne: true } },
-    { $set: { stockReserved: true } },
+    { $set: { stockReserved: true, stockRestored: false } },
     { new: true }
   );
 
 const claimRestore = (orderId) =>
   Order.findOneAndUpdate(
     { _id: orderId, stockReserved: true, stockRestored: { $ne: true } },
-    { $set: { stockRestored: true } },
+    { $set: { stockReserved: false, stockRestored: true } },
     { new: true }
   );
 
 const claimRelease = (orderId) =>
   Order.findOneAndUpdate(
-    { _id: orderId, stockReserved: true, stockRestored: true },
+    { _id: orderId, stockReserved: true, stockRestored: { $ne: true } },
     { $set: { stockReserved: false } },
     { new: true }
   );
 
-/** Decrement using a guarded update so stock can never go negative. */
-const decrementStock = async (items) => {
-  const bulkOps = items.map((item) => ({
-    updateOne: {
-      filter: { _id: item.product, stock: { $gte: item.quantity } },
-      update: {
-        $inc: { stock: -item.quantity },
-        $set: { isActive: true },
-      },
-    },
-  }));
-
-  const result = await Product.bulkWrite(bulkOps, { ordered: false });
-  await invalidateCatalogueCache();
-  return result.modifiedCount === items.length;
-};
-
 /**
- * Guarded decrement for the COD path (audit finding F-02).
+ * Guarded decrement for orders (audit findings F-02 & F-07).
  *
- * The guard (`stock: { $gte: quantity }`) and the `$subtract` are evaluated as ONE
- * atomic document update, so two concurrent orders can never both win the same
- * units: the first takes the stock, the second's filter no longer matches and
- * `modifiedCount` falls short. The old unguarded `$inc` read the stock earlier in
- * the request and then decremented unconditionally, which drove stock negative.
+ * Iterates lines sequentially with an atomic `findOneAndUpdate` guarded on
+ * `stock >= quantity`. When `!session`, any lines already decremented are
+ * compensated via `restoreStockForOrder` if a later line fails.
  *
- * `isActive` is derived from the value the product ends up with, computed inside the
- * same pipeline, so a sold-out product deactivates and a product that was already
- * inactive by an admin decision is not silently reactivated.
+ * `isActive` is derived inside the same pipeline update so a sold-out product
+ * deactivates and an admin-unpublished product is never silently reactivated.
  *
- * @param {Array<{product: ObjectId, quantity: number, isActive: boolean}>} cartLines
- * @param {{session?: import('mongoose').ClientSession}} [options]
+ * @param {Array<{product: ObjectId, quantity: number, isActive?: boolean}>} cartLines
+ * @param {{session?: import('mongoose').ClientSession, deactivatedProducts?: Set<string>}} [options]
  * @returns {Promise<boolean>} false when any line could not be decremented
  */
 const decrementStockForOrder = async (cartLines, options = {}) => {
   const { session, deactivatedProducts } = options;
+  if (!Array.isArray(cartLines) || cartLines.length === 0) {
+    return true;
+  }
 
-  if (cartLines.length === 1) {
-    const line = cartLines[0];
+  const succeeded = [];
+
+  for (const line of cartLines) {
     const remaining = { $subtract: ['$stock', line.quantity] };
-    const updated = await Product.findOneAndUpdate(
+    const allowActive = line.isActive !== false;
+
+    const prev = await Product.findOneAndUpdate(
       { _id: line.product, stock: { $gte: line.quantity } },
       [
         {
@@ -84,7 +70,7 @@ const decrementStockForOrder = async (cartLines, options = {}) => {
             stock: remaining,
             isActive: {
               $cond: [
-                line.isActive !== false,
+                { $and: [{ $literal: allowActive }, '$isActive'] },
                 { $gt: [remaining, 0] },
                 false,
               ],
@@ -92,48 +78,35 @@ const decrementStockForOrder = async (cartLines, options = {}) => {
           },
         },
       ],
-      { new: true, session, projection: { stock: 1, isActive: 1 } }
+      { new: false, session, projection: { stock: 1, isActive: 1 } }
     );
-    if (!updated) return false;
-    if (updated.stock === 0 && line.isActive !== false) {
+
+    if (!prev) {
+      if (!session && succeeded.length > 0) {
+        await restoreStockForOrder(succeeded);
+      }
+      return false;
+    }
+
+    const newStock = prev.stock - line.quantity;
+    const wasActive = allowActive && prev.isActive !== false;
+    const deactivatedHere = newStock === 0 && wasActive;
+    if (deactivatedHere) {
       deactivatedProducts?.add(String(line.product));
     }
-    if (!session) await invalidateCatalogueCache();
-    return true;
+
+    succeeded.push({
+      product: line.product,
+      quantity: line.quantity,
+      restoreVisibility: deactivatedHere,
+    });
   }
 
-  const bulkOps = cartLines.map((line) => {
-    const remaining = { $subtract: ['$stock', line.quantity] };
-
-    return {
-      updateOne: {
-        filter: { _id: line.product, stock: { $gte: line.quantity } },
-        // An aggregation-pipeline update is atomic and can reference the new value.
-        update: [
-          {
-            $set: {
-              stock: remaining,
-              isActive: {
-                $cond: [
-                  line.isActive !== false,
-                  { $gt: [remaining, 0] },
-                  false,
-                ],
-              },
-            },
-          },
-        ],
-      },
-    };
-  });
-
-  const result = await Product.bulkWrite(bulkOps, { ordered: true, session });
-
-  // Only once the transaction has committed. Invalidating inside a transaction
-  // that later aborts would drop the cache for nothing, and a committed
-  // transaction must not leave the rails serving pre-checkout stock.
+  // Only once outside a transaction. Invalidating inside a transaction that
+  // later aborts would drop the cache for nothing; callers using a session
+  // invalidate after commit.
   if (!session) await invalidateCatalogueCache();
-  return result.modifiedCount === cartLines.length;
+  return true;
 };
 
 /**
@@ -158,6 +131,9 @@ const decrementStockForOrder = async (cartLines, options = {}) => {
  */
 const restoreStockForOrder = async (lines, options = {}) => {
   const { session } = options;
+  if (!Array.isArray(lines) || lines.length === 0) {
+    return;
+  }
 
   const bulkOps = lines.map((line) => {
     const restored = { $add: ['$stock', line.quantity] };
@@ -185,19 +161,19 @@ const restoreStockForOrder = async (lines, options = {}) => {
   if (!session) await invalidateCatalogueCache();
 };
 
-const incrementStock = async (items) => {
-  const bulkOps = items.map((item) => ({
-    updateOne: {
-      filter: { _id: item.product },
-      update: {
-        $inc: { stock: item.quantity },
-        $set: { isActive: true },
-      },
-    },
-  }));
-
-  await Product.bulkWrite(bulkOps, { ordered: false });
-  await invalidateCatalogueCache();
+const syncDeactivatedByStockOut = async (order, deactivatedProducts) => {
+  const items = order.items || [];
+  const setFields = {};
+  items.forEach((item, idx) => {
+    const flag = deactivatedProducts.has(String(item.product));
+    if (Boolean(item.deactivatedByStockOut) !== flag) {
+      setFields[`items.${idx}.deactivatedByStockOut`] = flag;
+    }
+    item.deactivatedByStockOut = flag;
+  });
+  if (Object.keys(setFields).length > 0) {
+    await Order.updateOne({ _id: order._id }, { $set: setFields });
+  }
 };
 
 /**
@@ -211,7 +187,14 @@ const reserveStock = async (order) => {
     return true;
   }
 
-  const ok = await decrementStock(order.items);
+  const deactivatedProducts = new Set();
+  const items = (claimed.items && claimed.items.length ? claimed.items : order.items) || [];
+  const lines = items.map((item) => ({
+    product: item.product,
+    quantity: item.quantity,
+  }));
+
+  const ok = await decrementStockForOrder(lines, { deactivatedProducts });
 
   if (!ok) {
     // Roll the claim back so the order can be retried or released cleanly.
@@ -219,6 +202,7 @@ const reserveStock = async (order) => {
     return false;
   }
 
+  await syncDeactivatedByStockOut(claimed, deactivatedProducts);
   return true;
 };
 
@@ -232,7 +216,14 @@ const releaseStock = async (order) => {
     return false;
   }
 
-  await incrementStock(order.items);
+  const items = (claimed.items && claimed.items.length ? claimed.items : order.items) || [];
+  await restoreStockForOrder(
+    items.map((item) => ({
+      product: item.product,
+      quantity: item.quantity,
+      restoreVisibility: item.deactivatedByStockOut === true,
+    }))
+  );
   return true;
 };
 
@@ -246,12 +237,20 @@ const ensureStockDeducted = async (order) => {
     return true;
   }
 
-  const ok = await decrementStock(order.items);
+  const deactivatedProducts = new Set();
+  const items = (claimed.items && claimed.items.length ? claimed.items : order.items) || [];
+  const lines = items.map((item) => ({
+    product: item.product,
+    quantity: item.quantity,
+  }));
+
+  const ok = await decrementStockForOrder(lines, { deactivatedProducts });
   if (!ok) {
     await claimRelease(order._id);
     return false;
   }
 
+  await syncDeactivatedByStockOut(claimed, deactivatedProducts);
   return true;
 };
 

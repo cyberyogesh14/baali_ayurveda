@@ -20,7 +20,12 @@ export default function Shop() {
   const search = searchParams.get('search') ?? '';
   const activeCategory = searchParams.get('category') ?? 'all';
   const [sort, setSort] = useState('featured');
-  const [maxPrice, setMaxPrice] = useState(1500);
+  const priceCeiling = useMemo(
+    () => Math.max(1500, ...products.map((p) => Number(p.price) || 0)),
+    [products]
+  );
+  const [maxPrice, setMaxPrice] = useState(null);
+  const effectiveMaxPrice = maxPrice ?? priceCeiling;
   const [showFilters, setShowFilters] = useState(false);
 
   const updateParam = (key, value) => {
@@ -37,7 +42,7 @@ export default function Shop() {
     const query = search.trim().toLowerCase();
     const result = products.filter((product) => {
       const matchesCategory = activeCategory === 'all' || product.category === activeCategory;
-      const matchesPrice = product.price <= maxPrice;
+      const matchesPrice = product.price <= effectiveMaxPrice;
       const matchesSearch =
         !query ||
         [product.name, product.nameHi, product.short, product.description, ...(product.ingredients ?? [])]
@@ -58,13 +63,13 @@ export default function Shop() {
       default:
         return result.sort((a, b) => Number(b.featured) - Number(a.featured));
     }
-  }, [activeCategory, maxPrice, products, search, sort]);
+  }, [activeCategory, effectiveMaxPrice, products, search, sort]);
 
-  const hasFilters = Boolean(search) || activeCategory !== 'all' || maxPrice < 1500;
+  const hasFilters = Boolean(search) || activeCategory !== 'all' || (maxPrice !== null && maxPrice < priceCeiling);
 
   const clearFilters = () => {
     setSearchParams({}, { replace: true });
-    setMaxPrice(1500);
+    setMaxPrice(null);
     setSort('featured');
   };
 
@@ -97,16 +102,16 @@ export default function Shop() {
         <input
           type="range"
           min="149"
-          max="1500"
+          max={priceCeiling}
           step="50"
-          value={maxPrice}
+          value={Math.min(effectiveMaxPrice, priceCeiling)}
           onChange={(event) => setMaxPrice(Number(event.target.value))}
           className="w-full accent-[#1f4e3b]"
           aria-label="Maximum price"
         />
         <div className="flex justify-between text-xs text-gray-500 mt-1">
           <span>₹149</span>
-          <span className="font-semibold text-[#1f4e3b]">₹{maxPrice}</span>
+          <span className="font-semibold text-[#1f4e3b]">₹{effectiveMaxPrice}</span>
         </div>
       </div>
 

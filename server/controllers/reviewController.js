@@ -40,12 +40,16 @@ exports.createReview = async (req, res, next) => {
     const { rating, title, comment } = req.body;
     const { productId } = req.params;
 
-    if (!rating || rating < 1 || rating > 5) {
+    const numRating = Number(rating);
+    if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
       return res.status(400).json({
         success: false,
         message: 'Rating must be between 1 and 5',
       });
     }
+
+    const cleanTitle = title ? String(title).trim().slice(0, 200) : '';
+    const cleanComment = comment ? String(comment).trim().slice(0, 2000) : '';
 
     // Only the publish flag decides whether this product can be reviewed; loading
     // the whole document to read one boolean also pulled the specifications Map
@@ -96,9 +100,9 @@ exports.createReview = async (req, res, next) => {
     const review = await Review.create({
       user: req.user._id,
       product: productId,
-      rating: Number(rating),
-      title: title || '',
-      comment: comment || '',
+      rating: numRating,
+      title: cleanTitle,
+      comment: cleanComment,
     });
 
     await updateProductRating(productId);

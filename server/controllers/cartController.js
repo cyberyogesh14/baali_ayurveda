@@ -50,7 +50,14 @@ exports.getCart = async (req, res, next) => {
 exports.addToCart = async (req, res, next) => {
   try {
     const { productId, quantity } = req.body;
-    const qty = parseInt(quantity, 10) || 1;
+    const qty = quantity === undefined ? 1 : Number(quantity);
+
+    if (!Number.isInteger(qty) || qty < 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid quantity of at least 1 is required',
+      });
+    }
 
     if (!productId) {
       return res.status(400).json({

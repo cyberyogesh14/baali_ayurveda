@@ -139,15 +139,6 @@ const main = async () => {
 
   const mongoose = require('mongoose');
 
-  // ------------------------------------------------------------------------
-  // Make sure the client build exists; the server serves it in NODE_ENV=test.
-  // ------------------------------------------------------------------------
-  if (!require('fs').existsSync(path.join(CLIENT_ROOT, 'dist', 'index.html'))) {
-    console.log('client/dist is missing - run `npm run build` in client/ first.');
-    await mongod.stop();
-    process.exit(1);
-  }
-
   // `server.js` creates the app and starts listening itself, exactly as in prod.
   require(path.join(SERVER_ROOT, 'server.js'));
 

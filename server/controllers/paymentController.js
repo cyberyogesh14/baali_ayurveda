@@ -258,9 +258,14 @@ const completeOrderVerification = async ({
     throw new ApiError(400, 'Payment verification failed. Please try again.');
   }
 
-  // Conditional update makes concurrent/repeated verifies safe.
+  // Conditional update makes concurrent/repeated verifies safe and prevents a
+  // concurrent cancellation from confirming a cancelled order.
   const updated = await Order.findOneAndUpdate(
-    { _id: order._id, paymentStatus: { $ne: 'paid' } },
+    {
+      _id: order._id,
+      paymentStatus: { $ne: 'paid' },
+      orderStatus: { $ne: 'cancelled' },
+    },
     {
       $set: {
         paymentStatus: 'paid',
@@ -283,6 +288,12 @@ const completeOrderVerification = async ({
 
   if (!updated) {
     const latest = await Order.findById(order._id);
+    if (latest && latest.orderStatus === 'cancelled' && latest.paymentStatus !== 'paid') {
+      throw new ApiError(
+        409,
+        'This order was cancelled. Please start a new payment attempt.'
+      );
+    }
     return { alreadyVerified: true, order: latest };
   }
 
@@ -882,10 +893,18 @@ exports.handleRazorpayWebhook = async (req, res, next) => {
         .json({ success: true, message: 'Webhook already processed' });
     }
 
-    if (event === 'payment.captured' || event === 'order.paid') {
-      await markOrderPaidFromWebhook(order, razorpayPaymentId);
-    } else if (event === 'payment.failed') {
-      await markOrderFailedFromWebhook(order, paymentEntity?.error_description);
+    try {
+      if (event === 'payment.captured' || event === 'order.paid') {
+        await markOrderPaidFromWebhook(order, razorpayPaymentId);
+      } else if (event === 'payment.failed') {
+        await markOrderFailedFromWebhook(order, paymentEntity?.error_description);
+      }
+    } catch (handlerError) {
+      await Order.updateOne(
+        { _id: order._id },
+        { $pull: { razorpayWebhookEvents: eventId } }
+      ).catch(() => {});
+      throw handlerError;
     }
 
     return res.json({ success: true, message: 'Webhook processed' });
@@ -895,25 +914,55 @@ exports.handleRazorpayWebhook = async (req, res, next) => {
 };
 
 const markOrderPaidFromWebhook = async (order, razorpayPaymentId) => {
-  if (order.paymentStatus === 'paid') {
+  const freshOrder = await Order.findById(order._id);
+  if (!freshOrder || freshOrder.paymentStatus === 'paid') {
     return;
   }
 
+  // Claim or confirm stock before flipping a cancelled order back to confirmed.
+  const stockClaimed = await stockService.ensureStockDeducted(freshOrder);
+
+  if (!stockClaimed) {
+    await Order.findOneAndUpdate(
+      { _id: freshOrder._id, paymentStatus: { $ne: 'paid' } },
+      {
+        $set: {
+          paymentStatus: 'paid',
+          paymentChannel: 'razorpay',
+          ...(razorpayPaymentId ? { razorpayPaymentId } : {}),
+          paymentVerifiedAt: freshOrder.paymentVerifiedAt || new Date(),
+        },
+        $push: {
+          timeline: {
+            status: freshOrder.orderStatus,
+            date: new Date(),
+            note: 'Payment captured via Razorpay webhook, but stock could not be claimed. Manual review/refund required.',
+          },
+        },
+      },
+      { new: true }
+    );
+    return;
+  }
+
+  const nextStatus =
+    freshOrder.orderStatus === 'pending' || freshOrder.orderStatus === 'cancelled'
+      ? 'confirmed'
+      : freshOrder.orderStatus;
+
   const updated = await Order.findOneAndUpdate(
-    { _id: order._id, paymentStatus: { $ne: 'paid' } },
+    { _id: freshOrder._id, paymentStatus: { $ne: 'paid' } },
     {
       $set: {
         paymentStatus: 'paid',
+        paymentChannel: 'razorpay',
         ...(razorpayPaymentId ? { razorpayPaymentId } : {}),
-        paymentVerifiedAt: order.paymentVerifiedAt || new Date(),
-        orderStatus:
-          order.orderStatus === 'pending' || order.orderStatus === 'cancelled'
-            ? 'confirmed'
-            : order.orderStatus,
+        paymentVerifiedAt: freshOrder.paymentVerifiedAt || new Date(),
+        orderStatus: nextStatus,
       },
       $push: {
         timeline: {
-          status: 'confirmed',
+          status: nextStatus,
           date: new Date(),
           note: 'Payment captured (Razorpay webhook)',
         },
@@ -926,7 +975,6 @@ const markOrderPaidFromWebhook = async (order, razorpayPaymentId) => {
     return;
   }
 
-  await stockService.ensureStockDeducted(updated);
   await clearServerCart(updated.user);
   await sendConfirmationEmail(updated);
 };

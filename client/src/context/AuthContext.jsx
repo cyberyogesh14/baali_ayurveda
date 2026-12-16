@@ -178,6 +178,11 @@ export function AuthProvider({ children }) {
     setToken('');
     setUser(null);
     verifiedTokenRef.current = '';
+    try {
+      localStorage.removeItem('baali-last-order');
+    } catch {
+      // ignore storage errors
+    }
     if (activeToken) {
       await apiFetch('/api/auth/logout', { method: 'POST', token: activeToken }).catch(() => {});
     }

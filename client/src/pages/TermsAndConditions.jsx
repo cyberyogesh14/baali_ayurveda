@@ -7,6 +7,7 @@ export default function TermsAndConditions() {
     <LegalPageLayout
       title="Terms & Conditions"
       subtitle="Please read these Terms & Conditions carefully before accessing, browsing, registering on, or placing an order with Baali Ayurveda."
+      canonicalPath="/terms-and-conditions"
     >
       <section className="space-y-2">
         <h2 className="text-lg font-bold text-[#1f4e3b]">1. Introduction &amp; Acceptance</h2>

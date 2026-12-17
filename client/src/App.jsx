@@ -24,10 +24,20 @@ import RefundPolicy from './pages/RefundPolicy';
 import ShippingPolicy from './pages/ShippingPolicy';
 import Admin from './pages/Admin';
 import NotFound from './pages/NotFound';
+import Seo from './components/Seo';
 
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ProductsProvider } from './context/ProductsContext';
+
+function NoIndexPage({ title, path, children }) {
+  return (
+    <>
+      <Seo title={`${title} | Baali Ayurveda`} path={path} noIndex />
+      {children}
+    </>
+  );
+}
 
 export default function App() {
   return (
@@ -43,11 +53,46 @@ export default function App() {
                 <Route path="/" element={<Home />} />
                 <Route path="/shop" element={<Shop />} />
                 <Route path="/shop/:slug" element={<ProductDetails />} />
-                <Route path="/cart" element={<Cart />} />
-                <Route path="/checkout" element={<Checkout />} />
-                <Route path="/order-success" element={<OrderSuccess />} />
-                <Route path="/account" element={<Account />} />
-                <Route path="/reset-password/:token" element={<ResetPassword />} />
+                <Route
+                  path="/cart"
+                  element={
+                    <NoIndexPage title="Shopping Cart" path="/cart">
+                      <Cart />
+                    </NoIndexPage>
+                  }
+                />
+                <Route
+                  path="/checkout"
+                  element={
+                    <NoIndexPage title="Checkout" path="/checkout">
+                      <Checkout />
+                    </NoIndexPage>
+                  }
+                />
+                <Route
+                  path="/order-success"
+                  element={
+                    <NoIndexPage title="Order Confirmation" path="/order-success">
+                      <OrderSuccess />
+                    </NoIndexPage>
+                  }
+                />
+                <Route
+                  path="/account"
+                  element={
+                    <NoIndexPage title="My Account" path="/account">
+                      <Account />
+                    </NoIndexPage>
+                  }
+                />
+                <Route
+                  path="/reset-password/:token"
+                  element={
+                    <NoIndexPage title="Reset Password" path="/account">
+                      <ResetPassword />
+                    </NoIndexPage>
+                  }
+                />
                 <Route path="/about" element={<AboutUs />} />
                 <Route path="/ingredients" element={<OurIngredients />} />
                 <Route path="/contact" element={<Contact />} />
@@ -57,8 +102,22 @@ export default function App() {
                 <Route path="/refund-policy" element={<RefundPolicy />} />
                 <Route path="/cancellation-refund-policy" element={<RefundPolicy />} />
                 <Route path="/shipping-policy" element={<ShippingPolicy />} />
-                <Route path="/admin" element={<Admin />} />
-                <Route path="*" element={<NotFound />} />
+                <Route
+                  path="/admin"
+                  element={
+                    <NoIndexPage title="Admin Workspace" path="/admin">
+                      <Admin />
+                    </NoIndexPage>
+                  }
+                />
+                <Route
+                  path="*"
+                  element={
+                    <NoIndexPage title="Page Not Found" path="/">
+                      <NotFound />
+                    </NoIndexPage>
+                  }
+                />
               </Routes>
             </main>
             <Footer />

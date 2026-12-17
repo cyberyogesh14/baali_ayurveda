@@ -6,6 +6,7 @@ export default function PrivacyPolicy() {
     <LegalPageLayout
       title="Privacy Policy"
       subtitle="How Baali Ayurveda collects, uses, stores, and safeguards your personal and payment information."
+      canonicalPath="/privacy-policy"
     >
       <section className="space-y-2">
         <h2 className="text-lg font-bold text-[#1f4e3b]">1. Information We Collect</h2>

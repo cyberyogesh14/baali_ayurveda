@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Mail, MapPin, Phone, Send } from 'lucide-react';
+import Seo from '../components/Seo';
 import { apiFetch } from '../lib/api';
 
 const initialForm = { name: '', email: '', subject: '', message: '' };
@@ -49,6 +50,12 @@ export default function Contact() {
 
   return (
     <div className="bg-[#fcfaf8] min-h-screen py-10 sm:py-16 px-4 md:px-12 font-sans">
+      <Seo
+        title="Contact Baali Ayurveda | Organic Ayurveda Store & Support"
+        description="Contact Baali Ayurveda (Bali Ayurveda) at Jind Applo Road, Jind, Haryana or email support@baaliayurveda.com for product guidance and order support."
+        keywords="Contact Baali Ayurveda, Bali Ayurveda contact, Baali Ayurveda Jind Haryana, organic ayurveda customer support"
+        path="/contact"
+      />
       <div className="max-w-3xl mx-auto text-center mb-10 sm:mb-16">
         <h1 className="text-3xl md:text-5xl font-bold text-[#3a5a40] mb-4 sm:mb-6">Get in Touch</h1>
         <p className="text-gray-600 text-base sm:text-lg leading-relaxed">

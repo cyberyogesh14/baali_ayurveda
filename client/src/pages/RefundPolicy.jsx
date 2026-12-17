@@ -6,6 +6,7 @@ export default function RefundPolicy() {
     <LegalPageLayout
       title="Refund & Cancellation Policy"
       subtitle="Clear guidelines for order cancellations, 7-day returns/replacements, and Razorpay refund timelines."
+      canonicalPath="/refund-policy"
     >
       <section className="space-y-2">
         <h2 className="text-lg font-bold text-[#1f4e3b]">1. Order Cancellation</h2>

@@ -5,6 +5,7 @@ Disallow: /account
 Disallow: /cart
 Disallow: /checkout
 Disallow: /order-success
+Disallow: /reset-password
 Disallow: /api/
 
 Sitemap: https://baaliayurveda.com/sitemap.xml

@@ -10,6 +10,7 @@ export default function ShippingPolicy() {
     <LegalPageLayout
       title="Shipping & Delivery Policy"
       subtitle="Dispatch timelines, delivery coverage across India, and shipping fee details for Baali Ayurveda orders."
+      canonicalPath="/shipping-policy"
     >
       <section className="space-y-2">
         <h2 className="text-lg font-bold text-[#1f4e3b]">1. Order Processing &amp; Dispatch</h2>

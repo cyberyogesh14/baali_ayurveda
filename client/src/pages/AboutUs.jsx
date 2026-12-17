@@ -1,10 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Leaf, ShieldCheck, Heart } from 'lucide-react';
+import Seo from '../components/Seo';
 
 export default function AboutUs() {
   return (
     <div id="aboutus" className="bg-white font-sans">
+      <Seo
+        title="About Baali Ayurveda (Bali Ayurveda) | Pure Organic Ayurveda Brand"
+        description="Learn about Baali Ayurveda (also known as Bali Ayurveda), our mission to bring pure, chemical-free organic Ayurveda herbs and traditional remedies to modern daily wellness."
+        keywords="About Baali Ayurveda, Bali Ayurveda story, Organic Ayurveda India, pure ayurvedic wellness brand, natural herbal care"
+        path="/about"
+      />
       
       {/* Hero / Story Section */}
       <div className="max-w-7xl mx-auto py-10 sm:py-16 px-4 md:px-12">
@@ -26,11 +33,11 @@ export default function AboutUs() {
           {/* Text Side */}
           <div>
             <h4 className="text-[#d4a373] font-semibold tracking-wider mb-2 text-sm uppercase">Our Story</h4>
-            <h2 className="text-3xl md:text-4xl font-bold text-[#3a5a40] mb-6">
-              Bringing Ancient Ayurvedic Wisdom to Modern Life
-            </h2>
+            <h1 className="text-3xl md:text-4xl font-bold text-[#3a5a40] mb-6">
+              Bringing Ancient Organic Ayurvedic Wisdom to Modern Life
+            </h1>
             <p className="text-gray-600 mb-4 leading-relaxed">
-              At Baali Ayurveda, we believe that nature holds the key to true wellness. Our journey started with a simple mission: to provide pure, unadulterated Ayurvedic remedies that heal from within. 
+              At Baali Ayurveda (often searched as Bali Ayurveda), we believe that nature holds the key to true wellness. Our journey started with a simple mission: to provide pure, unadulterated organic Ayurveda remedies that heal from within.
             </p>
             <p className="text-gray-600 mb-8 leading-relaxed">
               Every product is carefully crafted using sustainably sourced herbs, traditional formulations, and rigorous quality checks to ensure you get nothing but the best for your body and mind.

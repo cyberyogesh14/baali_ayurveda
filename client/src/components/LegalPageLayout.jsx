@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
+import Seo from './Seo';
 
 const POLICY_LINKS = [
   { to: '/terms-and-conditions', label: 'Terms & Conditions' },
@@ -13,12 +14,19 @@ export default function LegalPageLayout({
   title,
   subtitle,
   lastUpdated = 'December 13, 2026',
+  canonicalPath,
   children,
 }) {
   const { pathname } = useLocation();
+  const seoPath = canonicalPath || pathname;
 
   return (
     <div className="bg-[#fcfaf8] min-h-screen py-8 sm:py-12 md:py-16 px-4 md:px-12 font-sans">
+      <Seo
+        title={`${title} | Baali Ayurveda — Organic Ayurveda`}
+        description={subtitle || `${title} for Baali Ayurveda (Bali Ayurveda) organic Ayurvedic products.`}
+        path={seoPath}
+      />
       <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
         <div className="bg-white rounded-3xl border border-gray-100 p-5 sm:p-7 md:p-10 shadow-sm">
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-[#e9f0d3] text-[#1f4e3b] mb-4">

@@ -15,6 +15,7 @@ import {
   Truck,
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
+import Seo, { SITE_URL } from '../components/Seo';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useProducts } from '../context/ProductsContext';
@@ -147,6 +148,7 @@ export default function ProductDetails() {
   if (loadingFallback && !product) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-gray-500 text-sm">
+        <Seo title="Loading Product | Baali Ayurveda" path={`/shop/${slug || ''}`} />
         Loading product...
       </div>
     );
@@ -155,6 +157,12 @@ export default function ProductDetails() {
   if (!product) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <Seo
+          title="Product Not Found | Baali Ayurveda"
+          description="This organic Ayurveda product could not be found on Baali Ayurveda."
+          path={`/shop/${slug || ''}`}
+          noIndex
+        />
         <Leaf size={40} className="text-[#a7c957]" />
         <h1 className="text-2xl font-bold text-gray-800">Product not found</h1>
         <p className="text-gray-500">This product may have been moved or is no longer available.</p>
@@ -179,8 +187,69 @@ export default function ProductDetails() {
     navigate('/checkout');
   };
 
+  const productPath = `/shop/${product.slug || slug}`;
+  const productUrl = `${SITE_URL}${productPath}`;
+  const productSeoTitle =
+    product.seoTitle || `${product.name} — Organic Ayurveda | Baali Ayurveda`;
+  const productSeoDescription =
+    product.seoDescription ||
+    product.description ||
+    product.short ||
+    `Buy ${product.name} from Baali Ayurveda (Bali Ayurveda) — 100% pure organic Ayurveda formulation.`;
+  const productJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Product',
+        name: product.name,
+        description: productSeoDescription,
+        image: gallery.filter(Boolean),
+        sku: product.sku || product.slug || slug,
+        brand: {
+          '@type': 'Brand',
+          name: 'Baali Ayurveda',
+        },
+        offers: {
+          '@type': 'Offer',
+          url: productUrl,
+          priceCurrency: 'INR',
+          price: Number(product.price) || 0,
+          availability: inStock
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/OutOfStock',
+        },
+        ...(Number(product.reviews) > 0
+          ? {
+              aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: Number(product.rating) || 4.8,
+                reviewCount: Number(product.reviews),
+              },
+            }
+          : {}),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` },
+          { '@type': 'ListItem', position: 3, name: product.name, item: productUrl },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="bg-[#fcfaf8] font-sans">
+      <Seo
+        title={productSeoTitle}
+        description={productSeoDescription}
+        keywords={`${product.name}, Baali Ayurveda, Bali Ayurveda, Organic Ayurveda, ${(product.ingredients || []).join(', ')}`}
+        path={productPath}
+        image={product.image}
+        type="product"
+        jsonLd={productJsonLd}
+      />
       <div className="max-w-7xl mx-auto px-4 md:px-12 py-4">
         <nav className="flex items-center gap-1 text-xs text-gray-500" aria-label="Breadcrumb">
           <Link to="/" className="hover:text-[#1f4e3b]">

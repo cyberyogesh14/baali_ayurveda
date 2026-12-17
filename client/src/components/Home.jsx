@@ -12,6 +12,7 @@ import {
   Star,
 } from 'lucide-react';
 import ProductCard from './ProductCard';
+import Seo, { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, DEFAULT_TITLE } from './Seo';
 import { useProducts } from '../context/ProductsContext';
 
 const HERO_IMAGE = 'https://ik.imagekit.io/cyberyogesh14/Gemini_Generated_Image_8dmiha8dmiha8dmi.png';
@@ -55,6 +56,12 @@ export default function Home() {
 
   return (
     <div className="w-full font-sans bg-[#f9f8f4]">
+      <Seo
+        title={DEFAULT_TITLE}
+        description={DEFAULT_DESCRIPTION}
+        keywords={DEFAULT_KEYWORDS}
+        path="/"
+      />
       <section className="relative w-full overflow-hidden px-4 sm:px-6 md:px-12 py-10 sm:py-12 md:py-16 flex items-center">
         <div className="absolute inset-0 bg-gradient-to-r from-[#f4f2e9] to-[#e6ecd8] -z-10"></div>
 
@@ -217,6 +224,36 @@ export default function Home() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-10 sm:py-14 px-4 sm:px-6 md:px-12 max-w-7xl mx-auto">
+        <div className="bg-white rounded-3xl border border-gray-100 p-6 sm:p-10 shadow-xs">
+          <div className="max-w-3xl">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#b58c54]">
+              Pure Organic Ayurveda
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#1f4e3b] mt-1 mb-3">
+              Why Baali Ayurveda for Everyday Organic Wellness?
+            </h2>
+            <p className="text-gray-600 text-sm sm:text-base leading-relaxed mb-3">
+              <strong>Baali Ayurveda</strong> (also searched as <strong>Bali Ayurveda</strong>) brings authentic{' '}
+              <strong>organic Ayurveda</strong> formulations crafted with time-tested Indian herbs like Ashwagandha,
+              Neem, Tulsi, Haldi, and Bhringraj. From herbal dantmanjan and cold-processed organic herbal soap to
+              nourishing hair oil and gentle face wash, every batch is made without harsh parabens or sulphates.
+            </p>
+            <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
+              Explore our complete{' '}
+              <Link to="/shop" className="text-[#1f4e3b] font-semibold underline hover:text-[#3a5a40]">
+                organic Ayurvedic products
+              </Link>{' '}
+              or read about{' '}
+              <Link to="/ingredients" className="text-[#1f4e3b] font-semibold underline hover:text-[#3a5a40]">
+                our pure herbal ingredients
+              </Link>
+              .
+            </p>
           </div>
         </div>
       </section>

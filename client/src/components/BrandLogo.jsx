@@ -1,44 +1,16 @@
 import React from 'react';
 
+export const BRAND_LOGO_URL = 'https://ik.imagekit.io/cyberyogesh14/BAALI.PNG';
+
 export function BrandMark({ size = 40, className = '' }) {
   return (
-    <svg
+    <img
+      src={BRAND_LOGO_URL}
+      alt="Baali Ayurveda"
       width={size}
       height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={className}
-    >
-      <rect width="64" height="64" rx="16" fill="#1f4e3b" />
-      <rect
-        x="3"
-        y="3"
-        width="58"
-        height="58"
-        rx="13"
-        stroke="#a7c957"
-        strokeOpacity="0.35"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M32 13C25.5 21 23 29.5 23 36.5C23 42.2 27 47 32 49C37 47 41 42.2 41 36.5C41 29.5 38.5 21 32 13Z"
-        fill="#a7c957"
-      />
-      <path
-        d="M14 27C21.5 27.2 27.5 31.8 29.8 38.8C30.4 40.8 30.6 43 30.2 45.2C23.5 44.2 17.4 39.5 15 32.5C14.3 30.6 14 28.8 14 27Z"
-        fill="#fcfaf8"
-        fillOpacity="0.94"
-      />
-      <path
-        d="M50 27C42.5 27.2 36.5 31.8 34.2 38.8C33.6 40.8 33.4 43 33.8 45.2C40.5 44.2 46.6 39.5 49 32.5C49.7 30.6 50 28.8 50 27Z"
-        fill="#fcfaf8"
-        fillOpacity="0.94"
-      />
-      <path d="M32 21V51" stroke="#1f4e3b" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="32" cy="51.5" r="2.8" fill="#d4a373" />
-    </svg>
+      className={`object-contain ${className}`}
+    />
   );
 }
 

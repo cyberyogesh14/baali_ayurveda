@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Leaf, Sparkles } from 'lucide-react';
+import Seo from '../components/Seo';
 
 // Ingredients Data (Images Unsplash se li gayi hain)
 const ingredients = [
@@ -51,6 +52,12 @@ const ingredients = [
 export default function OurIngredients() {
   return (
     <div className="bg-[#fcfaf8] min-h-screen py-10 sm:py-16 px-4 md:px-12 font-sans">
+      <Seo
+        title="Organic Ayurvedic Ingredients — Ashwagandha, Neem, Tulsi & Haldi | Baali Ayurveda"
+        description="Discover the sacred organic Ayurveda herbs used by Baali Ayurveda (Bali Ayurveda): Ashwagandha, Turmeric (Haldi), Neem, Aloe Vera, Holy Basil (Tulsi), and Sandalwood."
+        keywords="Organic Ayurveda ingredients, Baali Ayurveda herbs, Bali Ayurveda ingredients, Ashwagandha, Neem, Tulsi, Haldi, Aloe Vera, Sandalwood"
+        path="/ingredients"
+      />
       
       {/* Page Header */}
       <div className="max-w-3xl mx-auto text-center mb-10 sm:mb-16">

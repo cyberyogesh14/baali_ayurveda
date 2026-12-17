@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Filter, Leaf, Search, SlidersHorizontal, X } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
+import Seo, { SITE_URL } from '../components/Seo';
 import { categories as defaultCategories } from '../data/products';
 import { useProducts } from '../context/ProductsContext';
 
@@ -125,8 +126,37 @@ export default function Shop() {
     </div>
   );
 
+  const activeCategoryLabel =
+    categories.find((cat) => cat.id === activeCategory)?.label || 'All Products';
+  const seoTitle =
+    activeCategory !== 'all'
+      ? `${activeCategoryLabel} — Organic Ayurveda Products | Baali Ayurveda`
+      : 'Shop Organic Ayurveda Products | Baali Ayurveda (Bali Ayurveda)';
+  const seoDescription =
+    activeCategory !== 'all'
+      ? `Browse ${activeCategoryLabel} from Baali Ayurveda. 100% pure, chemical-free organic Ayurveda formulations crafted with authentic Indian herbs.`
+      : 'Shop pure organic Ayurveda products online from Baali Ayurveda (Bali Ayurveda): herbal dantmanjan, organic soap, herbal shampoo, face wash, bhringraj oil, ashwagandha & more.';
+  const shopJsonLd = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: seoTitle,
+      description: seoDescription,
+      url: `${SITE_URL}/shop`,
+    }),
+    [seoTitle, seoDescription]
+  );
+
   return (
     <div className="bg-gray-50 min-h-screen py-10 px-4 md:px-12 font-sans">
+      <Seo
+        title={seoTitle}
+        description={seoDescription}
+        keywords={`Baali Ayurveda shop, Bali Ayurveda products, Organic Ayurveda, ${activeCategoryLabel}, buy organic ayurvedic products online India`}
+        path="/shop"
+        noIndex={Boolean(search.trim())}
+        jsonLd={shopJsonLd}
+      />
       <div className="max-w-7xl mx-auto">
         <div className="mb-8 text-center">
           <span className="inline-flex items-center gap-2 text-[#a7c957] text-xs font-semibold uppercase tracking-wider">

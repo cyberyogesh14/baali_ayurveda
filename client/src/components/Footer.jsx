@@ -50,7 +50,7 @@ export default function Footer() {
               <FaFacebook size={16} />
             </a>
             <a
-              href="https://www.instagram.com/khas_haryana/?hl=en"
+              href="https://www.instagram.com/baaliayurveda?fqnt=MTVmbGRmaDd5YmFpZw%3D%3D&utm_source=qr"
               target="_blank"
               rel="noreferrer"
               className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-[#a7c957] transition-colors"
